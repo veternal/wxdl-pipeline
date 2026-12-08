@@ -1,0 +1,156 @@
+---
+name: wxdl-pipeline
+description: 文心雕龙需求验证闭环技能（S0 分层访谈→需求验证→需求评审→NO-GO 打回重做→再评审，最多 3 轮）。当用户说"跑文心雕龙流水线 / 启动 wxdl 流水线 / 验证这个需求 / 走一遍需求验证"时触发。第一步先按 requirements-design 的 S0 分层访谈（15 问上限）跟用户把需求问清楚，再用 Orca orchestration 命令建任务、派 worker 查库查代码验证需求能不能成立，评审不通过就把意见发回需求分析师重做，直到 GO 才放行。只做需求阶段，不碰架构设计、开发、代码评审。
+version: 0.3.0
+---
+
+# wxdl-pipeline — 文心雕龙需求验证闭环
+
+一句话启动一个**需求验证闭环**：S0 分层访谈 → 需求验证 → 需求评审 → 有问题打回重做 → 再评审 → GO 放行。**只做需求阶段**，不碰架构设计、开发、代码评审。
+
+## 需求定义（每次启动前先跟用户核对，不要写偏）
+
+**把相同 platform+model 的多个 action，收敛为 platform+model + 1 个 action。**
+即同一个 (platform, model) 从"多行、每行一个 action"变成"一行、带 1 个 action"。action 仍是单值字段，不是去掉 action 的二元化，也不是拼成逗号串。
+
+如果用户这次给的需求不一样，以用户现场说的为准，改 `specs/01-requirement.md` 再开工，不要套用旧需求。
+
+## 三仓库基线（写死，防跑偏）
+
+| 仓库 | 本地路径 | 分支 |
+|---|---|---|
+| bestv-dragon-web | C:\wxdl\bestv-dragon-web | develop-1.5（**中划线**） |
+| powerise-admin-web | C:\wxdl\powerise-admin-web | develop_1.5（下划线） |
+| aigc-powerise-api | C:\wxdl\aigc-powerise-api | develop_1.5（下划线）/ aigc-dc 模块 |
+
+禁止从 master / origin/master 派生。已有一次取证因派到 master 的旧布局导致 0 命中。
+
+## 角色与工作区（派工用）
+
+| 环节 | 角色 | 工作区 ID | spec 文件 |
+|---|---|---|---|
+| 需求验证 | 需求分析师 | folder:108bd46d-2106-45c6-9785-4633804eb0db | specs/01-requirement.md |
+| 需求评审 | 评审师 | folder:044204cb-6b17-48f5-a18c-ca49c2481f57 | specs/02-review.md |
+
+角色规范引用 `C:\Users\cheng.qun\.agents\skills\dev-team\agents\`（product-manager / code-reviewer），访谈规则引用 `C:\Users\cheng.qun\.agents\skills\requirements-design\SKILL.md` §3，评审用 `~/.agents/skills/panel-review/SKILL.md`。单一来源，本技能不复制。
+
+## 启动流程（严格按顺序）
+
+`ORCA` = `orca`。所有命令带 `--environment local`，确保跑在本机。
+
+### 第 0 步：S0 分层访谈（必做，不可跳过）
+
+**这一步是我在主聊里直接跟用户做的，不派 worker**——访谈要用户实时回答，worker 做不到。先读 `C:\Users\cheng.qun\.agents\skills\requirements-design\SKILL.md` 的 §3「S0 分层访谈」，严格按里面的规则来：
+
+1. **先分档，再生成**：按 5 个维度（产品目标与用户 / 业务流程与规则 / 数据与系统集成 / 性能安全可靠性 / UI-UX 与验收）各扫一遍，把候选问题分成三档：
+   - 🔴 **阻塞性**：不答就无法拆需求 / 定验收 → 必须问
+   - 🟡 **补充性**：有合理默认值 → 给默认方案 + 影响说明，让用户确认或改
+   - ⚪ **已知**：代码 / 库 / 配置 / `specs/01-requirement.md`「已知事实」段里已有 → **不问**，直接写结论 + 出处
+2. **已知项直接从两处取，不重复问**：本 spec 的「已知事实」段（只读取证已拿到的结论）+ MySQL MCP（`mysql-dev-copy` / `mysql-stage-rds`）查到的真实数据。
+3. **一次性列出全部问题**，不逐题提问。格式：
+
+   ```
+   | # | 档位 | 维度 | 问题 | 为什么问 | 设计差异 | 建议默认 |
+   ```
+
+4. **每问附三件事**：为什么问 / 不同答案的设计差异 / 答错或不答的代价。只问会改变下一步动作的问题；不会改变就不问。
+5. **15 问是上限，不是配额**：把已知、能取默认的剔除后，真正抛给用户的往往只有 3–5 问。这是好事，不是没做到位——别为了凑数硬问。
+6. 用户可答 `按推荐` / `不确定` / `暂不考虑`。答不上来的降级为 🟡，取最简单合理默认 + 登记 `impact_if_wrong`（这条假设错了会影响哪些需求），**不当作已确认**。
+
+**退出条件**（满足才进第 1 步）：🔴 全部有答案；🟡 全部有默认或用户答案；每个 `[假设]` 登记了影响；理解度自评三项（现状 / 目标 / 验收标准）均 ≥70%。任一项不达标，继续澄清，不得以"推进太累"绕过。
+
+**访谈结果落盘**：把访谈记录写到 `C:/Users/cheng.qun/.agents/skills/wxdl-pipeline/specs/00-interview.md`，含：问题与答案表、采用的默认值、登记的假设与影响、理解度自评分数、一句"需求可以进入验证"的结论。这份文件是第 2 步建任务时 spec 的输入——**必须先写文件，再建任务**，因为 `task-create` 会把 spec 内容快照进任务。
+
+### 第 1 步：新建 Run
+
+```bash
+orca orchestration run-create --environment local --objective "文心雕龙需求验证闭环：<本次需求一句话>" --json
+```
+记下 `runId`。
+
+### 第 2 步：建两个任务，评审依赖验证
+
+spec 用本技能目录下的绝对路径（Orca 会把内容快照进任务，改文件后要重建任务才生效）。`01-requirement.md` 里已要求 worker 先读第 0 步写的 `00-interview.md`，访谈结论因此能带进验证环节。
+
+```bash
+orca orchestration task-create --environment local --run <runId> \
+  --task-title "需求验证" --display-name "需求验证" \
+  --spec-file "C:/Users/cheng.qun/.agents/skills/wxdl-pipeline/specs/01-requirement.md" --json
+```
+记下 `taskId` 记为 `<验证>`。
+
+```bash
+orca orchestration task-create --environment local --run <runId> \
+  --task-title "需求评审" --display-name "需求评审" \
+  --deps '["<验证>"]' \
+  --spec-file "C:/Users/cheng.qun/.agents/skills/wxdl-pipeline/specs/02-review.md" --json
+```
+记下 `taskId` 记为 `<评审>`。
+
+坑：`--run` 必须显式给；deps 里的任务必须同属一个 Run，否则报 `Dependency task must belong to run`。
+
+### 第 3 步：装人工闸门
+
+```bash
+orca orchestration gate-create --environment local --task <验证> \
+  --question "访谈已完成：需求确认可以进入验证吗？" \
+  --options '["GO","NO-GO"]' --json
+```
+装完后 `<验证>` 变 `blocked`。**这一步做完就停下来向用户汇报"流水线已就绪，等你点头"，然后结束本轮**——闸门是给人点的，不要自己 resolve。
+
+### 第 4 步：用户放行后派需求验证
+
+用户明确说 GO 后：
+
+```bash
+orca orchestration gate-resolve --environment local --id <gateId> --resolution "GO" --json
+orca orchestration worker-start --environment local --task <验证> \
+  --worktree folder:108bd46d-2106-45c6-9785-4633804eb0db --agent claude --json
+```
+派完**结束本轮**，别轮询、别守着。Orca 会在 worker 完成时唤醒你。
+
+### 第 5 步：验证完成后派评审
+
+被唤醒（收到验证 worker_done）时：
+1. `orca orchestration worker-read --dispatch <dispatch_id>` 读结果，把验证结论简要汇总给用户。
+2. 派评审 worker：
+
+```bash
+orca orchestration worker-start --environment local --task <评审> \
+  --worktree folder:044204cb-6b17-48f5-a18c-ca49c2481f57 --agent claude --json
+```
+派完结束本轮，等唤醒。
+
+### 第 6 步：评审结论分支（关键）
+
+被唤醒（收到评审 worker_done）时，`worker-read` 读报告，看结尾的 GO / NO-GO：
+
+- **GO**：向用户汇报"需求验证通过，可以放行到下游"，整条闭环结束。
+- **NO-GO**：把评审意见发回需求分析师重做一轮。用 `send` 给已完成的需求验证 worker，它会作为 follow-up 任务继续执行：
+
+```bash
+orca orchestration send --environment local \
+  --to dispatch:<验证worker的dispatch_id> \
+  --subject "需求评审 NO-GO，请打回重做" \
+  --body-file "<把评审报告里'打回后要补哪几点'写成的 md 文件>"
+```
+发完结束本轮。验证 worker 重做完成会再次唤醒你，回到第 5 步派新一轮评审。
+
+**轮次上限 3 轮**。第 3 轮仍 NO-GO，停下来找用户，不要无限打回。每轮都要把评审结论和打回原因汇报给用户。
+
+## 硬性约束
+
+- **S0 访谈不可跳过**：没有访谈记录就不要建 Run。用户明确说"跳过访谈"也要登记未澄清项为 `[假设]`，不能直接开工。
+- 全程只读取证/验证/评审，不改生产代码、不提交。
+- 每条结论要有 file:line 或 SQL 查询结果；没有就写「未找到」。
+- 交付物按验证维度分组、表格化。
+- gate 未放行前不派工；派工后不轮询，等 Orca 唤醒。
+- **依赖只认"做完了"，不认"做对了"**：评审 worker 只要正常结束，下游就解锁。所以 GO/NO-GO 必须你自己读报告判断，NO-GO 时主动 send 打回，不要指望依赖链自动处理。
+- 每次启动都是**新 Run**，不要复用旧 runId（旧的闸门已 resolve，复用会没有门禁）。
+
+## 版本记录
+
+| 版本 | 改动 |
+|---|---|
+| 0.2.0 | 需求验证 + 评审打回闭环，移除架构/代码评审 |
+| 0.3.0 | 恢复 S0 分层访谈（15 问上限）为第 0 步，访谈记录落盘并注入验证 spec |
