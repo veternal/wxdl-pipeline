@@ -1,7 +1,7 @@
 ---
 name: wxdl-pipeline
-description: 文心雕龙需求验证闭环技能（用户提供需求→S0 分层访谈→需求验证→需求评审→NO-GO 打回重做→再评审，最多 3 轮）。当用户说"跑文心雕龙流水线 / 启动 wxdl 流水线 / 验证这个需求 / 走一遍需求验证"时触发。需求一律由用户现场提供、不内置；开工前先读三个仓库的 AGENTS.md 与工作区 DECISIONS.md、参考 gitnexus 分析结果、查数据库先确认 MCP 是否已配置；再用 requirements-design 的 S0 分层访谈（15 问上限）跟用户把需求问清楚，用 Orca orchestration 命令建任务、派 worker 查库查代码验证需求能不能成立，评审不通过就把意见发回需求分析师重做，直到 GO 才放行。只做需求阶段，不碰架构设计、开发、代码评审。
-version: 0.5.0
+description: 文心雕龙需求验证闭环技能（用户提供需求→S0 分层访谈→需求验证→需求评审→NO-GO 打回重做→再评审，最多 3 轮）。当用户说"跑文心雕龙流水线 / 启动 wxdl 流水线 / 验证这个需求 / 走一遍需求验证"时触发。需求一律由用户现场提供、不内置；开工前第一时间读工作区总纲 C:\wxdl\AGENT.MD（注意是单数 AGENT.MD，不是 AGENTS.md）再读三个仓库的 AGENTS.md 与工作区 DECISIONS.md、参考 gitnexus 分析结果、查数据库先确认 MCP 是否已配置；再用 requirements-design 的 S0 分层访谈（15 问上限）跟用户把需求问清楚，用 Orca orchestration 命令建任务、派 worker 查库查代码验证需求能不能成立，评审不通过就把意见发回需求分析师重做，直到 GO 才放行。只做需求阶段，不碰架构设计、开发、代码评审。
+version: 0.6.0
 ---
 
 # wxdl-pipeline — 文心雕龙需求验证闭环
@@ -54,10 +54,20 @@ version: 0.5.0
 
 ### 1. 项目约定与决策日志（有就第一时间读完）
 
-| 文件 | 位置 | 说明 |
-|---|---|---|
-| `AGENTS.md` | 三个仓库根：`C:\wxdl\bestv-dragon-web\AGENTS.md`、`C:\wxdl\powerise-admin-web\AGENTS.md`、`C:\wxdl\aigc-powerise-api\AGENTS.md` | 项目级行为约定、边界、验证偏好，三个都读 |
-| `DECISIONS.md` | 工作区根：`C:\wxdl\DECISIONS.md`（**不在仓库根，在父目录**） | 跨项目决策日志，1889 行。用**本次需求关键词**全文检索相关条目（关键词从 `00-requirement.md` 提取，不要套用固定关键词），把相关决策的原文和落地状态纳入访谈输入与验证依据；不要通读完才动手，先定位再精读 |
+**读取顺序有讲究：先工作区总纲，再子仓约定，最后决策日志。**
+
+| 顺序 | 文件 | 位置 | 说明 |
+|---|---|---|---|
+| ① 最先 | `AGENT.MD` | 工作区根：`C:\wxdl\AGENT.MD` | **注意是单数 `AGENT.MD`、大写扩展名，不是 `AGENTS.md`**。七仓工作区总览入口，文件开头明确要求"回答本工作区任何问题之前，先读完本文件"。含七仓角色/边界/调用矩阵、prod/test/dev 环境与数据库清单、工作方式约定（preflight-selfcheck 自检闸门、决策项判别铁律、默认不产出文档、聊天汇报 2–4 句）。**这是最高优先级的既定上下文，先读它再读任何子仓文件** |
+| ② 然后 | `AGENTS.md` | 三个仓库根：`C:\wxdl\bestv-dragon-web\AGENTS.md`、`C:\wxdl\powerise-admin-web\AGENTS.md`、`C:\wxdl\aigc-powerise-api\AGENTS.md` | 项目级行为约定、边界、验证偏好，三个都读。总纲 §5 还列了其余四仓的入口文件，本次需求若涉及再按需读 |
+| ③ 最后 | `DECISIONS.md` | 工作区根：`C:\wxdl\DECISIONS.md`（**不在仓库根，在父目录**） | 跨项目决策日志，1889 行。用**本次需求关键词**全文检索相关条目（关键词从 `00-requirement.md` 提取，不要套用固定关键词），把相关决策的原文和落地状态纳入访谈输入与验证依据；不要通读完才动手，先定位再精读 |
+
+从 `AGENT.MD` 带出来的几条硬约定（本流水线必须遵守，不要跟它打架）：
+
+- **只认 `C:\wxdl\` 下的仓库副本**：`C:\vueprojects\bestv-dragon-web`、`C:\workspace\dms-media-gen` 是陈旧副本，不要在那里取证或建索引。
+- **决策项判别铁律**：向用户抛决策前先自问"答案会不会改变下一步开发动作"——现状值在库/配置里的是**重放项**（照抄现状，不当决策问）；配置正确性归上线后运营；迁移类默认行为保持重放。访谈分档时按这条过滤 🔴 问题，别把重放项包装成决策项问用户。
+- **准备让用户决定任何事之前先过 `preflight-selfcheck`**：与 S0 访谈是叠加关系，不是二选一。
+- **跨仓是运行时字符串、GitNexus 图里没有边**：跨仓调用必须读 `vite.config.ts` / `application*.yml` / `DcProperties` 等配置，不能只看图谱。
 
 读到的决策若与本次需求冲突（例如某条决策已经定了某种口径），在访谈里作为 ⚪ 已知项列出出处，不要重复问用户；若与需求直接矛盾，作为 🔴 阻塞问题抛给用户裁决。
 
@@ -65,8 +75,11 @@ version: 0.5.0
 
 三个仓库都已有 `.gitnexus/` 分析结果（实测确认），Orca 也已配 `gitnexus` MCP。开工时把 GitNexus 当**现状与影响面的第一手来源**：
 
+- 报告基线按 `AGENT.MD` 的约定读：结构/拓扑/调用矩阵看 `C:\wxdl\history\gitnexus-code-analysis-20261128.md`（v4）+ 最新增量 `-20261129.md`；**规模、路由数、行数以 `AGENT.MD` §1/§4 的 2026-12-07 索引口径为准**，不要引用旧数字。
 - 先读 `gitnexus://repo/{name}/context` 查索引新鲜度；若提示 stale，告诉用户重跑 `npx gitnexus analyze`，**技能不自跑、不下载**。
+- ⚠️ **本版七仓索引不含 FTS**（2026-12-07 带 `--skip-fts` 构建）：`meta.json.ftsProfile` 虽然写着 `full`，但 `capabilities.fts.status = "unavailable"`，**关键词/BM25 搜索不可用**。判断 FTS 要看 `capabilities.fts` 或实跑一次关键词查询，不要只看 `ftsProfile`。因此定位现状靠 `clusters` / `query` / `cypher` / `impact`，不要指望关键词检索；需要恢复 FTS 得换支持 ladybug ≥ 0.19 的版本重建索引，本技能不自行动手。
 - 用它回答三个问题：能力现在在哪实现（`clusters` + `query`）、改了会影响谁（`impact`，depth 1/2/3 + confidence）、流程边界（`processes`）。结果写进验证报告的「现状」和「影响面」，并标 `file:line` 出处。
+- `impact` 只算单仓影响面，跨仓消费者（web/admin 前端）不在计数内，跨仓改动要手工评估另一端。
 - GitNexus 结论与代码/库实测冲突时，按「开发库实测 > 代码推断 > 用户陈述 > AI 假设」仲裁，冲突本身要登记。
 
 ### 3. 数据库信息：先查 MCP 有没有配，再谈怎么连
@@ -104,7 +117,7 @@ version: 0.5.0
    - 🔴 **阻塞性**：不答就无法拆需求 / 定验收 → 必须问
    - 🟡 **补充性**：有合理默认值 → 给默认方案 + 影响说明，让用户确认或改
    - ⚪ **已知**：代码 / 库 / 配置 / `specs/01-requirement.md`「已知事实」段里已有 → **不问**，直接写结论 + 出处
-2. **已知项直接从四处取，不重复问**：「开工前必读」读到的 `AGENTS.md` / `DECISIONS.md` 决策、GitNexus 分析结果、本 spec 的「已知事实」段、MySQL MCP（`mysql-dev-copy` / `mysql-stage-rds`）查到的真实数据。
+2. **已知项直接从五处取，不重复问**：「开工前必读」读到的 `C:\wxdl\AGENT.MD` 总纲约定（含决策项判别铁律）、三个仓库 `AGENTS.md`、`DECISIONS.md` 相关决策、GitNexus 分析结果、MySQL MCP（`mysql-dev-copy` / `mysql-stage-rds`）查到的真实数据。能从这些地方取到的，不包装成 🔴 问题问用户。
 3. **一次性列出全部问题**，不逐题提问。格式：
 
    ```
@@ -199,7 +212,7 @@ orca orchestration send --environment local \
 ## 硬性约束
 
 - **需求必须来自用户本次提供**：没有 `00-requirement.md`（需求原话）就不建 Run。绝不用技能里的历史案例、旧需求或自己脑补的需求替代；换需求只重写 `00-requirement.md` 并重建任务，不改 spec。
-- **开工前三件事必做**：先读 AGENTS.md / DECISIONS.md、参考 GitNexus、确认数据库 MCP 是否已配，做完才进第 0 步访谈。这三个是既定上下文，不要靠临场发挥或重复问用户。
+- **开工前三件事必做**：**先读工作区总纲 `C:\wxdl\AGENT.MD`（单数、大写）**，再读三个仓库 `AGENTS.md` / 工作区 `DECISIONS.md`，参考 GitNexus，确认数据库 MCP 是否已配，做完才进第 0 步访谈。这些是既定上下文，不要靠临场发挥或重复问用户。
 - **S0 访谈不可跳过**：没有访谈记录就不要建 Run。用户明确说"跳过访谈"也要登记未澄清项为 `[假设]`，不能直接开工。
 - 全程只读取证/验证/评审，不改生产代码、不提交。
 - 每条结论要有 file:line 或 SQL 查询结果；没有就写「未找到」。
@@ -216,3 +229,4 @@ orca orchestration send --environment local \
 | 0.3.0 | 恢复 S0 分层访谈（15 问上限）为第 0 步，访谈记录落盘并注入验证 spec |
 | 0.4.0 | 开工前必读三件事：AGENTS.md/DECISIONS.md、GitNexus 分析结果、数据库先查 MCP 是否已配 |
 | 0.5.0 | 需求不再写死：用户现场提供并落盘 00-requirement.md，worker 读它；四个验证问题与评审维度泛化 |
+| 0.6.0 | 开工前必读补上工作区总纲 `C:\wxdl\AGENT.MD`（单数大写，优先级最高）；带入决策项铁律/只读 C:\wxdl 副本/跨仓边界；GitNexus 补报告基线与 FTS 不可用坑 |

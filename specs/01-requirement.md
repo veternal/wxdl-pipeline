@@ -6,8 +6,8 @@
 开工先读 `C:/Users/cheng.qun/.agents/skills/wxdl-pipeline/specs/00-requirement.md`——里面是**用户本次提供的需求原话（raw_text）**，逐字不改，是这一轮唯一的验证基准。整个报告都必须围绕它展开，绝不能拿历史案例（如"多 action 收敛单 action"）或自己脑补的需求替代。若该文件不存在或 raw_text 为空，说明用户没提供需求——**停下来报告，不要开工**。
 
 ## 开工前必读（先于访谈记录和取证）
-1. **项目约定与决策日志**：读三个仓库根的 `AGENTS.md`（C:\wxdl\bestv-dragon-web / powerise-admin-web / aigc-powerise-api），以及工作区根的 `C:\wxdl\DECISIONS.md`（**在父目录不在仓库根**）。DECISIONS.md 有 1889 行，先用**本次需求的关键词**全文检索相关条目，精读相关决策原文与落地状态，纳入「现状」与「开放问题」；与需求冲突的决策要显式列出，不要静默忽略。
-2. **GitNexus 分析结果**：三个仓库都有 `.gitnexus/`，Orca 已配 `gitnexus` MCP。先读 `gitnexus://repo/{name}/context` 查新鲜度（stale 就提示用户重跑，不自跑不下载），再用 `clusters`/`query` 定位现状、`impact`（depth 1/2/3 + confidence）给影响面。结论写进报告并标 file:line；与库/代码冲突时按「库实测 > 代码 > 陈述 > 假设」仲裁并登记冲突。
+1. **项目约定与决策日志（按顺序读）**：① **最先读工作区总纲 `C:\wxdl\AGENT.MD`（单数、大写扩展名，不是 AGENTS.md）**——它开头就要求"回答本工作区任何问题之前先读完"，含七仓角色/边界/调用矩阵、prod/test/dev 环境与数据库清单、决策项判别铁律、只认 `C:\wxdl\` 副本（其他副本陈旧）、跨仓是运行时字符串所以 GitNexus 图里没有边；② 再读三个仓库根的 `AGENTS.md`（C:\wxdl\bestv-dragon-web / powerise-admin-web / aigc-powerise-api）；③ 最后读工作区根的 `C:\wxdl\DECISIONS.md`（**在父目录不在仓库根**）。DECISIONS.md 有 1889 行，先用**本次需求的关键词**全文检索相关条目，精读相关决策原文与落地状态，纳入「现状」与「开放问题」；与需求冲突的决策要显式列出，不要静默忽略。注意：**不要把库里已有的现状值包装成需要产品拍板的开放问题**，那是重放项不是决策项。
+2. **GitNexus 分析结果**：三个仓库都有 `.gitnexus/`，Orca 已配 `gitnexus` MCP。报告基线按总纲读 `C:\wxdl\history\gitnexus-code-analysis-20261128.md` + `-20261129.md`，规模/路由数/行数以 `AGENT.MD` §1/§4 的 2026-12-07 口径为准。先读 `gitnexus://repo/{name}/context` 查新鲜度（stale 就提示用户重跑，不自跑不下载）；**本版索引不含 FTS，BM25 关键词检索不可用**（`ftsProfile=full` 是假象，看 `capabilities.fts`），定位靠 `clusters`/`query`/`cypher`/`impact`，别指望关键词搜索。再用 `clusters`/`query` 定位现状、`impact`（depth 1/2/3 + confidence）给影响面；`impact` 只算单仓，跨仓消费者要手工评估。结论写进报告并标 file:line；与库/代码冲突时按「库实测 > 代码 > 陈述 > 假设」仲裁并登记冲突。
 3. **数据库先查 MCP**：先查 `%APPDATA%\orca\mcp-servers\.orca\bot-tools.json` 是否已配相关 MCP（实测已有 `mysql-dev-copy` / `mysql-stage-rds`），有就直接用它查真实数据，不要问连接串或编造地址；没有就退回只看代码 DDL/migration 并标 `[未验证]`。
 
 ## 再读访谈记录（S0 输出，必读）
