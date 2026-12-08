@@ -1,7 +1,7 @@
 ---
 name: wxdl-pipeline
-description: 文心雕龙需求验证闭环技能（S0 分层访谈→需求验证→需求评审→NO-GO 打回重做→再评审，最多 3 轮）。当用户说"跑文心雕龙流水线 / 启动 wxdl 流水线 / 验证这个需求 / 走一遍需求验证"时触发。第一步先按 requirements-design 的 S0 分层访谈（15 问上限）跟用户把需求问清楚，再用 Orca orchestration 命令建任务、派 worker 查库查代码验证需求能不能成立，评审不通过就把意见发回需求分析师重做，直到 GO 才放行。只做需求阶段，不碰架构设计、开发、代码评审。
-version: 0.3.0
+description: 文心雕龙需求验证闭环技能（S0 分层访谈→需求验证→需求评审→NO-GO 打回重做→再评审，最多 3 轮）。当用户说"跑文心雕龙流水线 / 启动 wxdl 流水线 / 验证这个需求 / 走一遍需求验证"时触发。开工前先读三个仓库的 AGENTS.md 与工作区 DECISIONS.md、参考 gitnexus 分析结果、查数据库先确认 MCP 是否已配置；再用 requirements-design 的 S0 分层访谈（15 问上限）跟用户把需求问清楚，用 Orca orchestration 命令建任务、派 worker 查库查代码验证需求能不能成立，评审不通过就把意见发回需求分析师重做，直到 GO 才放行。只做需求阶段，不碰架构设计、开发、代码评审。
+version: 0.4.0
 ---
 
 # wxdl-pipeline — 文心雕龙需求验证闭环
@@ -25,6 +25,35 @@ version: 0.3.0
 
 禁止从 master / origin/master 派生。已有一次取证因派到 master 的旧布局导致 0 命中。
 
+## 开工前必读（第 0 步访谈之前，第一时间做）
+
+**每次启动流水线，先做完下面三件事再访谈、再建 Run。** 这些是既定上下文，不是可选项。
+
+### 1. 项目约定与决策日志（有就第一时间读完）
+
+| 文件 | 位置 | 说明 |
+|---|---|---|
+| `AGENTS.md` | 三个仓库根：`C:\wxdl\bestv-dragon-web\AGENTS.md`、`C:\wxdl\powerise-admin-web\AGENTS.md`、`C:\wxdl\aigc-powerise-api\AGENTS.md` | 项目级行为约定、边界、验证偏好，三个都读 |
+| `DECISIONS.md` | 工作区根：`C:\wxdl\DECISIONS.md`（**不在仓库根，在父目录**） | 跨项目决策日志，1889 行。全文检索与本需求相关的条目（如 `dc_platform_model_config` / 模型 / action / task_def），把相关决策的原文和落地状态纳入访谈输入与验证依据；不要通读完才动手，先定位再精读 |
+
+读到的决策若与本次需求冲突（例如某条决策已经定了某种口径），在访谈里作为 ⚪ 已知项列出出处，不要重复问用户；若与需求直接矛盾，作为 🔴 阻塞问题抛给用户裁决。
+
+### 2. GitNexus 分析结果（有就第一时间参考）
+
+三个仓库都已有 `.gitnexus/` 分析结果（实测确认），Orca 也已配 `gitnexus` MCP。开工时把 GitNexus 当**现状与影响面的第一手来源**：
+
+- 先读 `gitnexus://repo/{name}/context` 查索引新鲜度；若提示 stale，告诉用户重跑 `npx gitnexus analyze`，**技能不自跑、不下载**。
+- 用它回答三个问题：能力现在在哪实现（`clusters` + `query`）、改了会影响谁（`impact`，depth 1/2/3 + confidence）、流程边界（`processes`）。结果写进验证报告的「现状」和「影响面」，并标 `file:line` 出处。
+- GitNexus 结论与代码/库实测冲突时，按「开发库实测 > 代码推断 > 用户陈述 > AI 假设」仲裁，冲突本身要登记。
+
+### 3. 数据库信息：先查 MCP 有没有配，再谈怎么连
+
+**数据库优先排查工具侧是否已经配置了相关 MCP**，不要一上来就问连接串或写死地址：
+
+- 查 Orca 当前 MCP（`%APPDATA%\orca\mcp-servers\.orca\bot-tools.json`）。实测已配：`mysql-dev-copy`（DEV 库 `aigc_powerise_copy` @ 10.212.1.28:33061）、`mysql-stage-rds`（STAGE 库，只读）、`gitnexus`。
+- 有配 MCP → 直接用它查真实数据，实测优先于看代码 DDL/migration。
+- 没有相关 MCP → 退回只看代码 DDL / migration，并明确标 `[未验证]`；不要编造库地址和连接串。
+
 ## 角色与工作区（派工用）
 
 | 环节 | 角色 | 工作区 ID | spec 文件 |
@@ -46,7 +75,7 @@ version: 0.3.0
    - 🔴 **阻塞性**：不答就无法拆需求 / 定验收 → 必须问
    - 🟡 **补充性**：有合理默认值 → 给默认方案 + 影响说明，让用户确认或改
    - ⚪ **已知**：代码 / 库 / 配置 / `specs/01-requirement.md`「已知事实」段里已有 → **不问**，直接写结论 + 出处
-2. **已知项直接从两处取，不重复问**：本 spec 的「已知事实」段（只读取证已拿到的结论）+ MySQL MCP（`mysql-dev-copy` / `mysql-stage-rds`）查到的真实数据。
+2. **已知项直接从四处取，不重复问**：「开工前必读」读到的 `AGENTS.md` / `DECISIONS.md` 决策、GitNexus 分析结果、本 spec 的「已知事实」段、MySQL MCP（`mysql-dev-copy` / `mysql-stage-rds`）查到的真实数据。
 3. **一次性列出全部问题**，不逐题提问。格式：
 
    ```
@@ -140,6 +169,7 @@ orca orchestration send --environment local \
 
 ## 硬性约束
 
+- **开工前三件事必做**：先读 AGENTS.md / DECISIONS.md、参考 GitNexus、确认数据库 MCP 是否已配，做完才进第 0 步访谈。这三个是既定上下文，不要靠临场发挥或重复问用户。
 - **S0 访谈不可跳过**：没有访谈记录就不要建 Run。用户明确说"跳过访谈"也要登记未澄清项为 `[假设]`，不能直接开工。
 - 全程只读取证/验证/评审，不改生产代码、不提交。
 - 每条结论要有 file:line 或 SQL 查询结果；没有就写「未找到」。
@@ -154,3 +184,4 @@ orca orchestration send --environment local \
 |---|---|
 | 0.2.0 | 需求验证 + 评审打回闭环，移除架构/代码评审 |
 | 0.3.0 | 恢复 S0 分层访谈（15 问上限）为第 0 步，访谈记录落盘并注入验证 spec |
+| 0.4.0 | 开工前必读三件事：AGENTS.md/DECISIONS.md、GitNexus 分析结果、数据库先查 MCP 是否已配 |

@@ -2,6 +2,11 @@
 
 先读 C:\Users\cheng.qun\.agents\skills\dev-team\agents\product-manager.md 进入角色，再读 C:\Users\cheng.qun\.agents\skills\requirements-design\SKILL.md 按其流程取证；有 MySQL MCP（`mysql-dev-copy` / `mysql-stage-rds`）就用它查真实数据。
 
+## 开工前必读（先于访谈记录和取证）
+1. **项目约定与决策日志**：读三个仓库根的 `AGENTS.md`（C:\wxdl\bestv-dragon-web / powerise-admin-web / aigc-powerise-api），以及工作区根的 `C:\wxdl\DECISIONS.md`（**在父目录不在仓库根**）。DECISIONS.md 有 1889 行，先全文检索与本需求相关的条目（dc_platform_model_config / 模型 / action / task_def），精读相关决策原文与落地状态，纳入「现状」与「开放问题」；与需求冲突的决策要显式列出，不要静默忽略。
+2. **GitNexus 分析结果**：三个仓库都有 `.gitnexus/`，Orca 已配 `gitnexus` MCP。先读 `gitnexus://repo/{name}/context` 查新鲜度（stale 就提示用户重跑，不自跑不下载），再用 `clusters`/`query` 定位现状、`impact`（depth 1/2/3 + confidence）给影响面。结论写进报告并标 file:line；与库/代码冲突时按「库实测 > 代码 > 陈述 > 假设」仲裁并登记冲突。
+3. **数据库先查 MCP**：先查 `%APPDATA%\orca\mcp-servers\.orca\bot-tools.json` 是否已配相关 MCP（实测已有 `mysql-dev-copy` / `mysql-stage-rds`），有就直接用它查真实数据，不要问连接串或编造地址；没有就退回只看代码 DDL/migration 并标 `[未验证]`。
+
 ## 先读访谈记录（S0 输出，必读）
 开工第一步：读 `C:/Users/cheng.qun/.agents/skills/wxdl-pipeline/specs/00-interview.md`（需求分析师在主聊里做的 S0 分层访谈记录）。里面 🔴 阻塞问题的答案、🟡 采用的默认值、登记的 `[假设]` 与 `impact_if_wrong`，**全部作为本轮验证的既定输入**，不要重复问用户、不要推翻。下面第 4 个验证问题「必须让产品拍板的开放问题」要基于访谈里仍标 `[假设]` / `不确定` 的项展开，而不是凭空另造。若该文件不存在，说明 S0 访谈没做——停下来报告，不要自己补问。
 

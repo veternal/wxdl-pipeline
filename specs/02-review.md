@@ -17,7 +17,8 @@
 3. **收敛方案是否回答了核心矛盾**：原来多 action 各自的 request_template / task_def_id / sort_order，合成一行后到底怎么承载；有没有至少两个候选方案与 trade-off。
 4. **影响面是否覆盖三仓库**：bestv-dragon-web @ develop-1.5（中划线）、powerise-admin-web @ develop_1.5、aigc-powerise-api @ develop_1.5 / aigc-dc；不能只评后端。
 5. **开放问题是否可拍板**：每条是否写清"问什么、为什么必须问、不决定的后果"，含糊的"待确认"不算。是否沿用了 S0 访谈记录（00-interview.md）里登记的 `[假设]` 与 `impact_if_wrong`，而不是凭空另造。若访谈记录缺失或验证报告完全没引用访谈结论，属 high。
-6. **结论是否明确**：有没有给出"需求成立 / 需要产品先决定什么才能成立"的明确判断。
+6. **开工前必读是否落实**：报告有没有引用三仓库 AGENTS.md、工作区 DECISIONS.md（C:\wxdl\DECISIONS.md）的相关决策、GitNexus 分析结果（现状/影响面 + file:line）、以及数据库是用已配 MCP 查的还是退回代码推断（标注 `[未验证]`）。缺失任何一项属 high；编造库地址或连接串属 critical。
+7. **结论是否明确**：有没有给出"需求成立 / 需要产品先决定什么才能成立"的明确判断。
 
 ## 约束
 - 严格只读：不改、不提交任何代码或文件。
