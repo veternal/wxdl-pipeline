@@ -1,19 +1,42 @@
 ---
 name: wxdl-pipeline
-description: 文心雕龙需求验证闭环技能（S0 分层访谈→需求验证→需求评审→NO-GO 打回重做→再评审，最多 3 轮）。当用户说"跑文心雕龙流水线 / 启动 wxdl 流水线 / 验证这个需求 / 走一遍需求验证"时触发。开工前先读三个仓库的 AGENTS.md 与工作区 DECISIONS.md、参考 gitnexus 分析结果、查数据库先确认 MCP 是否已配置；再用 requirements-design 的 S0 分层访谈（15 问上限）跟用户把需求问清楚，用 Orca orchestration 命令建任务、派 worker 查库查代码验证需求能不能成立，评审不通过就把意见发回需求分析师重做，直到 GO 才放行。只做需求阶段，不碰架构设计、开发、代码评审。
-version: 0.4.0
+description: 文心雕龙需求验证闭环技能（用户提供需求→S0 分层访谈→需求验证→需求评审→NO-GO 打回重做→再评审，最多 3 轮）。当用户说"跑文心雕龙流水线 / 启动 wxdl 流水线 / 验证这个需求 / 走一遍需求验证"时触发。需求一律由用户现场提供、不内置；开工前先读三个仓库的 AGENTS.md 与工作区 DECISIONS.md、参考 gitnexus 分析结果、查数据库先确认 MCP 是否已配置；再用 requirements-design 的 S0 分层访谈（15 问上限）跟用户把需求问清楚，用 Orca orchestration 命令建任务、派 worker 查库查代码验证需求能不能成立，评审不通过就把意见发回需求分析师重做，直到 GO 才放行。只做需求阶段，不碰架构设计、开发、代码评审。
+version: 0.5.0
 ---
 
 # wxdl-pipeline — 文心雕龙需求验证闭环
 
 一句话启动一个**需求验证闭环**：S0 分层访谈 → 需求验证 → 需求评审 → 有问题打回重做 → 再评审 → GO 放行。**只做需求阶段**，不碰架构设计、开发、代码评审。
 
-## 需求定义（每次启动前先跟用户核对，不要写偏）
+## 本次需求（用户提供，不写死）
 
-**把相同 platform+model 的多个 action，收敛为 platform+model + 1 个 action。**
-即同一个 (platform, model) 从"多行、每行一个 action"变成"一行、带 1 个 action"。action 仍是单值字段，不是去掉 action 的二元化，也不是拼成逗号串。
+**本技能不内置任何具体需求。** 每次启动都要拿到用户本次要验证的需求，绝不能拿历史需求（如"多 action 收敛单 action"）当默认。
 
-如果用户这次给的需求不一样，以用户现场说的为准，改 `specs/01-requirement.md` 再开工，不要套用旧需求。
+### 怎么拿到
+
+1. 用户在触发时把需求贴出来（消息里、文件或 issue 链接）→ 用他的原话。
+2. 用户只说了触发词、没给需求 → **开工前先问一句**："这次要验证的需求是什么？请把原文贴出来。" 拿到之前不建 Run、不派工。
+3. 用户说"跟上次一样" → 仍要把上次需求原文确认一遍并落盘，不能自己脑补。
+
+### 落到哪里（关键）
+
+把需求原文**逐字**写进 `specs/00-requirement.md`，作为本轮唯一基准。格式：
+
+```
+# 本次需求（用户提供）
+## 需求原话（raw_text，逐字不改，永不改写）
+<用户原文>
+
+## 来源
+<时间戳 / 从哪来：聊天原文 / 文件 / issue 链接>
+
+## 补充说明（用户现场追加的约束、范围、明确不做）
+<如有，逐条列；没有写「无」>
+```
+
+这份文件是第 0 步访谈的输入、也是第 2 步两个 worker 的必读输入。worker 的 spec 里不再写死任何需求，只让它读这份文件——**换需求不用改 spec，只要重写 00-requirement.md 并重建任务**。
+
+> 历史案例："多 action 收敛单 action"只是这套流程跑通过的一个例子，已归档在 `C:\wxdl\DECISIONS.md` 等处。它不是本技能的默认需求。
 
 ## 三仓库基线（写死，防跑偏）
 
@@ -34,7 +57,7 @@ version: 0.4.0
 | 文件 | 位置 | 说明 |
 |---|---|---|
 | `AGENTS.md` | 三个仓库根：`C:\wxdl\bestv-dragon-web\AGENTS.md`、`C:\wxdl\powerise-admin-web\AGENTS.md`、`C:\wxdl\aigc-powerise-api\AGENTS.md` | 项目级行为约定、边界、验证偏好，三个都读 |
-| `DECISIONS.md` | 工作区根：`C:\wxdl\DECISIONS.md`（**不在仓库根，在父目录**） | 跨项目决策日志，1889 行。全文检索与本需求相关的条目（如 `dc_platform_model_config` / 模型 / action / task_def），把相关决策的原文和落地状态纳入访谈输入与验证依据；不要通读完才动手，先定位再精读 |
+| `DECISIONS.md` | 工作区根：`C:\wxdl\DECISIONS.md`（**不在仓库根，在父目录**） | 跨项目决策日志，1889 行。用**本次需求关键词**全文检索相关条目（关键词从 `00-requirement.md` 提取，不要套用固定关键词），把相关决策的原文和落地状态纳入访谈输入与验证依据；不要通读完才动手，先定位再精读 |
 
 读到的决策若与本次需求冲突（例如某条决策已经定了某种口径），在访谈里作为 ⚪ 已知项列出出处，不要重复问用户；若与需求直接矛盾，作为 🔴 阻塞问题抛给用户裁决。
 
@@ -67,9 +90,15 @@ version: 0.4.0
 
 `ORCA` = `orca`。所有命令带 `--environment local`，确保跑在本机。
 
-### 第 0 步：S0 分层访谈（必做，不可跳过）
+### 第 0 步【前置】：拿到本次需求并落盘
+
+按上面「本次需求（用户提供，不写死）」的规则拿到需求原话，写到 `C:/Users/cheng.qun/.agents/skills/wxdl-pipeline/specs/00-requirement.md`。**这一步没做完，后面全部不做**。落盘后向用户复述一句需求原话确认没跑偏。
+
+### 第 0.5 步：S0 分层访谈（必做，不可跳过）
 
 **这一步是我在主聊里直接跟用户做的，不派 worker**——访谈要用户实时回答，worker 做不到。先读 `C:\Users\cheng.qun\.agents\skills\requirements-design\SKILL.md` 的 §3「S0 分层访谈」，严格按里面的规则来：
+
+访谈对象是第 0 步落盘的 `00-requirement.md` 里的需求，所有问题围绕它展开。
 
 1. **先分档，再生成**：按 5 个维度（产品目标与用户 / 业务流程与规则 / 数据与系统集成 / 性能安全可靠性 / UI-UX 与验收）各扫一遍，把候选问题分成三档：
    - 🔴 **阻塞性**：不答就无法拆需求 / 定验收 → 必须问
@@ -93,13 +122,13 @@ version: 0.4.0
 ### 第 1 步：新建 Run
 
 ```bash
-orca orchestration run-create --environment local --objective "文心雕龙需求验证闭环：<本次需求一句话>" --json
+orca orchestration run-create --environment local --objective "文心雕龙需求验证闭环：<从 00-requirement.md 摘一句本次需求>" --json
 ```
 记下 `runId`。
 
 ### 第 2 步：建两个任务，评审依赖验证
 
-spec 用本技能目录下的绝对路径（Orca 会把内容快照进任务，改文件后要重建任务才生效）。`01-requirement.md` 里已要求 worker 先读第 0 步写的 `00-interview.md`，访谈结论因此能带进验证环节。
+spec 用本技能目录下的绝对路径（Orca 会把内容快照进任务，改文件后要重建任务才生效）。`01-requirement.md` 里已要求 worker 先读 `00-requirement.md`（本次需求原话）和 `00-interview.md`（访谈结论）——**换需求时只要重写这两个文件并重建任务，spec 本身不用改**。
 
 ```bash
 orca orchestration task-create --environment local --run <runId> \
@@ -122,7 +151,7 @@ orca orchestration task-create --environment local --run <runId> \
 
 ```bash
 orca orchestration gate-create --environment local --task <验证> \
-  --question "访谈已完成：需求确认可以进入验证吗？" \
+  --question "<从 00-requirement.md 摘一句需求>：访谈已完成，确认可以进入验证吗？" \
   --options '["GO","NO-GO"]' --json
 ```
 装完后 `<验证>` 变 `blocked`。**这一步做完就停下来向用户汇报"流水线已就绪，等你点头"，然后结束本轮**——闸门是给人点的，不要自己 resolve。
@@ -169,6 +198,7 @@ orca orchestration send --environment local \
 
 ## 硬性约束
 
+- **需求必须来自用户本次提供**：没有 `00-requirement.md`（需求原话）就不建 Run。绝不用技能里的历史案例、旧需求或自己脑补的需求替代；换需求只重写 `00-requirement.md` 并重建任务，不改 spec。
 - **开工前三件事必做**：先读 AGENTS.md / DECISIONS.md、参考 GitNexus、确认数据库 MCP 是否已配，做完才进第 0 步访谈。这三个是既定上下文，不要靠临场发挥或重复问用户。
 - **S0 访谈不可跳过**：没有访谈记录就不要建 Run。用户明确说"跳过访谈"也要登记未澄清项为 `[假设]`，不能直接开工。
 - 全程只读取证/验证/评审，不改生产代码、不提交。
@@ -185,3 +215,4 @@ orca orchestration send --environment local \
 | 0.2.0 | 需求验证 + 评审打回闭环，移除架构/代码评审 |
 | 0.3.0 | 恢复 S0 分层访谈（15 问上限）为第 0 步，访谈记录落盘并注入验证 spec |
 | 0.4.0 | 开工前必读三件事：AGENTS.md/DECISIONS.md、GitNexus 分析结果、数据库先查 MCP 是否已配 |
+| 0.5.0 | 需求不再写死：用户现场提供并落盘 00-requirement.md，worker 读它；四个验证问题与评审维度泛化 |
