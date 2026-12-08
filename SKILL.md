@@ -1,12 +1,12 @@
 ---
 name: wxdl-pipeline
-description: 文心雕龙需求阶段流水线技能（用户提供需求→S0 分层访谈→需求验证→需求评审→NO-GO 打回重做→再评审，最多 3 轮→GO 后产品分析，产出产品边界交架构师）。当用户说"跑文心雕龙流水线 / 启动 wxdl 流水线 / 验证这个需求 / 走一遍需求验证"时触发。需求一律由用户现场提供、不内置；开工前第一时间读工作区总纲 C:\wxdl\AGENT.MD（注意是单数 AGENT.MD，不是 AGENTS.md）再读三个仓库的 AGENTS.md 与工作区 DECISIONS.md、参考 gitnexus 分析结果、查数据库先确认 MCP 是否已配置；再用 requirements-design 的 S0 分层访谈（15 问上限）跟用户把需求问清楚，用 Orca orchestration 命令建任务、派 worker 查库查代码验证需求能不能成立，评审不通过就把意见发回需求分析师重做，直到 GO 才放行到产品经理做产品分析。只做需求阶段 + 产品边界定义，不碰架构设计、开发、代码评审。
-version: 0.7.0
+description: 文心雕龙研发流水线技能（用户提供需求→S0 分层访谈→需求验证→需求评审→NO-GO 打回重做→再评审，最多 3 轮→GO 后产品分析→架构设计，交后端/前端开发）。当用户说"跑文心雕龙流水线 / 启动 wxdl 流水线 / 验证这个需求 / 走一遍需求验证"时触发。需求一律由用户现场提供、不内置；开工前第一时间读工作区总纲 C:\wxdl\AGENT.MD（注意是单数 AGENT.MD，不是 AGENTS.md）再读三个仓库的 AGENTS.md 与工作区 DECISIONS.md、参考 gitnexus 分析结果、查数据库先确认 MCP 是否已配置；再用 requirements-design 的 S0 分层访谈（15 问上限）跟用户把需求问清楚，用 Orca orchestration 命令建任务、派 worker 查库查代码验证需求能不能成立，评审不通过就把意见发回需求分析师重做，GO 后依次派产品经理做产品分析、架构师做架构设计。只做需求、产品边界与架构设计，不碰开发实现、代码评审、测试。
+version: 0.8.0
 ---
 
 # wxdl-pipeline — 文心雕龙需求验证闭环
 
-一句话启动一个**需求阶段流水线**：S0 分层访谈 → 需求验证 → 需求评审 → 有问题打回重做 → 再评审 → GO 放行 → 产品经理做产品分析，产出产品边界交架构师。**只做需求阶段 + 产品边界定义**，不碰架构设计、开发、代码评审。
+一句话启动一条**研发流水线**：S0 分层访谈 → 需求验证 → 需求评审 → 有问题打回重做 → 再评审 → GO 放行 → 产品经理做产品分析 → 架构师做架构设计，产出方案交后端/前端开发。**只做到架构设计为止**，不碰开发实现、代码评审、测试。
 
 ## 本次需求（用户提供，不写死）
 
@@ -97,8 +97,9 @@ version: 0.7.0
 | 需求验证 | 需求分析师 | `bot` / ab0a5600-ccb9-4a20-95f0-6ed9e35c2dc0 | folder:108bd46d-2106-45c6-9785-4633804eb0db | specs/01-requirement.md |
 | 需求评审 | 评审师 | `bot-2` / ca83dce9-1079-46a7-9405-b99979fe8290 | folder:044204cb-6b17-48f5-a18c-ca49c2481f57 | specs/02-review.md |
 | 产品分析（GO 后） | 产品经理 | `dev-product-manager` / e5ecfaad-4d90-474d-99e2-efbde90b980c | folder:a389260c-d42c-4c73-99b4-92fa608dc090 | specs/03-product-analysis.md |
+| 架构设计（产品分析后） | 架构师 | `dev-architect` / 6e9309e7-0854-4293-b560-85e5ed8b3e2d | folder:caafec59-27ae-4125-830b-49d9e0e0099d | specs/04-architecture-worker.md |
 
-角色规范引用 `C:\Users\cheng.qun\.agents\skills\dev-team\agents\`（product-manager / code-reviewer），访谈规则引用 `C:\Users\cheng.qun\.agents\skills\requirements-design\SKILL.md` §3，评审用 `~/.agents/skills/panel-review/SKILL.md`。单一来源，本技能不复制。
+角色规范引用 `C:\Users\cheng.qun\.agents\skills\dev-team\agents\`（product-manager / software-architect / backend-architect / code-reviewer），访谈规则引用 `C:\Users\cheng.qun\.agents\skills\requirements-design\SKILL.md` §3，评审用 `~/.agents/skills/panel-review/SKILL.md`。单一来源，本技能不复制。
 
 ## 启动流程（严格按顺序）
 
@@ -228,16 +229,38 @@ orca orchestration worker-start --environment local --task <产品分析> \
   --worktree folder:a389260c-d42c-4c73-99b4-92fa608dc090 --agent claude --json
 ```
 
-派完结束本轮，等 Orca 唤醒。被唤醒后 `worker-read` 读产品分析报告，把**产品边界、非目标、仍需用户拍板的开放问题、以及"是否可进架构设计"的结论**简要汇报给用户。到此需求阶段流水线整条结束——架构设计、开发、代码评审不在本技能范围内，需要另起流程。
+派完结束本轮，等 Orca 唤醒。被唤醒后 `worker-read` 读产品分析报告，把**产品边界、非目标、仍需用户拍板的开放问题、以及"是否可进架构设计"的结论**简要汇报给用户。只有结论为"产品边界已就绪，可以进入架构设计"才继续第 8 步；否则停下来找用户补产品边界，不要硬推。
 
 坑：产品分析 worker 读的验证报告/评审报告以上游任务产物为准；spec 里给了本地文件兜底路径（`specs/01-verification-report*.md` / `02-review-report*.md`，取轮次号最大的那份），换需求不用改 spec。
+
+### 第 8 步：产品边界就绪后派架构设计（架构师）
+
+同样**先建任务再派工**，只在产品分析结论为"边界已就绪"时做：
+
+```bash
+orca orchestration task-create --environment local --run <runId> \
+  --task-title "架构设计" --display-name "架构设计" \
+  --deps '["<产品分析>"]' \
+  --spec-file "C:/Users/cheng.qun/.agents/skills/wxdl-pipeline/specs/04-architecture-worker.md" --json
+```
+
+记下 `<架构设计>` 的 taskId，然后派 worker 到架构师的工作区：
+
+```bash
+orca orchestration worker-start --environment local --task <架构设计> \
+  --worktree folder:caafec59-27ae-4125-830b-49d9e0e0099d --agent claude --json
+```
+
+派完结束本轮，等 Orca 唤醒。被唤醒后 `worker-read` 读架构设计报告，把**候选方案与 trade-off、ADR 定案、改动面与影响面、给下游的任务拆分、仍需用户拍板的开放问题、以及"是否可进开发"的结论**简要汇报给用户。到此整条流水线结束——开发实现、代码评审、测试不在本技能范围内，需要另起流程。
+
+坑：`specs/04-architecture-design.md` 是历史需求的架构设计报告（680 行），**不是 worker 说明书，不要传给 `task-create`，也不要覆盖**；worker 说明书是 `specs/04-architecture-worker.md`。
 
 ## 硬性约束
 
 - **需求必须来自用户本次提供**：没有 `00-requirement.md`（需求原话）就不建 Run。绝不用技能里的历史案例、旧需求或自己脑补的需求替代；换需求只重写 `00-requirement.md` 并重建任务，不改 spec。
 - **开工前三件事必做**：**先读工作区总纲 `C:\wxdl\AGENT.MD`（单数、大写）**，再读三个仓库 `AGENTS.md` / 工作区 `DECISIONS.md`，参考 GitNexus，确认数据库 MCP 是否已配，做完才进第 0 步访谈。这些是既定上下文，不要靠临场发挥或重复问用户。
 - **S0 访谈不可跳过**：没有访谈记录就不要建 Run。用户明确说"跳过访谈"也要登记未澄清项为 `[假设]`，不能直接开工。
-- 全程只读取证/验证/评审，不改生产代码、不提交。
+- 全程只读取证/验证/评审/产品分析/架构设计，不改生产代码、不提交。
 - 每条结论要有 file:line 或 SQL 查询结果；没有就写「未找到」。
 - 交付物按验证维度分组、表格化。
 - gate 未放行前不派工；派工后不轮询，等 Orca 唤醒。
@@ -254,3 +277,4 @@ orca orchestration worker-start --environment local --task <产品分析> \
 | 0.5.0 | 需求不再写死：用户现场提供并落盘 00-requirement.md，worker 读它；四个验证问题与评审维度泛化 |
 | 0.6.0 | 开工前必读补上工作区总纲 `C:\wxdl\AGENT.MD`（单数大写，优先级最高）；带入决策项铁律/只读 C:\wxdl 副本/跨仓边界；GitNexus 补报告基线与 FTS 不可用坑 |
 | 0.7.0 | GO 后新增第 7 步「产品分析」：产品经理 bot（`dev-product-manager`，工作区 folder:a389260c…）读需求原话/访谈/验证报告/评审报告，产出目标/非目标/验收契约/成功指标/取舍/开放问题裁决，交架构师；specs/03-product-analysis.md 新增；三角色工位表补 botId |
+| 0.8.0 | 产品边界就绪后新增第 8 步「架构设计」：架构师 bot（`dev-architect`，工作区 folder:caafec59…）产出候选方案 + ADR + 模块边界 + 影响面 + 下游任务拆分；新增 specs/04-architecture-worker.md（历史报告 04-architecture-design.md 保留不动）；流水线覆盖到架构设计为止 |
