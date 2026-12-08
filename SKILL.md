@@ -1,12 +1,12 @@
 ---
 name: wxdl-pipeline
-description: 文心雕龙需求验证闭环技能（用户提供需求→S0 分层访谈→需求验证→需求评审→NO-GO 打回重做→再评审，最多 3 轮）。当用户说"跑文心雕龙流水线 / 启动 wxdl 流水线 / 验证这个需求 / 走一遍需求验证"时触发。需求一律由用户现场提供、不内置；开工前第一时间读工作区总纲 C:\wxdl\AGENT.MD（注意是单数 AGENT.MD，不是 AGENTS.md）再读三个仓库的 AGENTS.md 与工作区 DECISIONS.md、参考 gitnexus 分析结果、查数据库先确认 MCP 是否已配置；再用 requirements-design 的 S0 分层访谈（15 问上限）跟用户把需求问清楚，用 Orca orchestration 命令建任务、派 worker 查库查代码验证需求能不能成立，评审不通过就把意见发回需求分析师重做，直到 GO 才放行。只做需求阶段，不碰架构设计、开发、代码评审。
-version: 0.6.0
+description: 文心雕龙需求阶段流水线技能（用户提供需求→S0 分层访谈→需求验证→需求评审→NO-GO 打回重做→再评审，最多 3 轮→GO 后产品分析，产出产品边界交架构师）。当用户说"跑文心雕龙流水线 / 启动 wxdl 流水线 / 验证这个需求 / 走一遍需求验证"时触发。需求一律由用户现场提供、不内置；开工前第一时间读工作区总纲 C:\wxdl\AGENT.MD（注意是单数 AGENT.MD，不是 AGENTS.md）再读三个仓库的 AGENTS.md 与工作区 DECISIONS.md、参考 gitnexus 分析结果、查数据库先确认 MCP 是否已配置；再用 requirements-design 的 S0 分层访谈（15 问上限）跟用户把需求问清楚，用 Orca orchestration 命令建任务、派 worker 查库查代码验证需求能不能成立，评审不通过就把意见发回需求分析师重做，直到 GO 才放行到产品经理做产品分析。只做需求阶段 + 产品边界定义，不碰架构设计、开发、代码评审。
+version: 0.7.0
 ---
 
 # wxdl-pipeline — 文心雕龙需求验证闭环
 
-一句话启动一个**需求验证闭环**：S0 分层访谈 → 需求验证 → 需求评审 → 有问题打回重做 → 再评审 → GO 放行。**只做需求阶段**，不碰架构设计、开发、代码评审。
+一句话启动一个**需求阶段流水线**：S0 分层访谈 → 需求验证 → 需求评审 → 有问题打回重做 → 再评审 → GO 放行 → 产品经理做产品分析，产出产品边界交架构师。**只做需求阶段 + 产品边界定义**，不碰架构设计、开发、代码评审。
 
 ## 本次需求（用户提供，不写死）
 
@@ -92,10 +92,11 @@ version: 0.6.0
 
 ## 角色与工作区（派工用）
 
-| 环节 | 角色 | 工作区 ID | spec 文件 |
-|---|---|---|---|
-| 需求验证 | 需求分析师 | folder:108bd46d-2106-45c6-9785-4633804eb0db | specs/01-requirement.md |
-| 需求评审 | 评审师 | folder:044204cb-6b17-48f5-a18c-ca49c2481f57 | specs/02-review.md |
+| 环节 | 角色 | bot（botId） | 工作区 ID | spec 文件 |
+|---|---|---|---|---|
+| 需求验证 | 需求分析师 | `bot` / ab0a5600-ccb9-4a20-95f0-6ed9e35c2dc0 | folder:108bd46d-2106-45c6-9785-4633804eb0db | specs/01-requirement.md |
+| 需求评审 | 评审师 | `bot-2` / ca83dce9-1079-46a7-9405-b99979fe8290 | folder:044204cb-6b17-48f5-a18c-ca49c2481f57 | specs/02-review.md |
+| 产品分析（GO 后） | 产品经理 | `dev-product-manager` / e5ecfaad-4d90-474d-99e2-efbde90b980c | folder:a389260c-d42c-4c73-99b4-92fa608dc090 | specs/03-product-analysis.md |
 
 角色规范引用 `C:\Users\cheng.qun\.agents\skills\dev-team\agents\`（product-manager / code-reviewer），访谈规则引用 `C:\Users\cheng.qun\.agents\skills\requirements-design\SKILL.md` §3，评审用 `~/.agents/skills/panel-review/SKILL.md`。单一来源，本技能不复制。
 
@@ -196,7 +197,7 @@ orca orchestration worker-start --environment local --task <评审> \
 
 被唤醒（收到评审 worker_done）时，`worker-read` 读报告，看结尾的 GO / NO-GO：
 
-- **GO**：向用户汇报"需求验证通过，可以放行到下游"，整条闭环结束。
+- **GO**：向用户汇报"需求验证通过，进入产品分析"，按下面第 7 步建产品分析任务并派产品经理 worker。
 - **NO-GO**：把评审意见发回需求分析师重做一轮。用 `send` 给已完成的需求验证 worker，它会作为 follow-up 任务继续执行：
 
 ```bash
@@ -208,6 +209,28 @@ orca orchestration send --environment local \
 发完结束本轮。验证 worker 重做完成会再次唤醒你，回到第 5 步派新一轮评审。
 
 **轮次上限 3 轮**。第 3 轮仍 NO-GO，停下来找用户，不要无限打回。每轮都要把评审结论和打回原因汇报给用户。
+
+### 第 7 步：GO 后派产品分析（产品经理，只在 GO 时做）
+
+**先建任务再派工**——不要在 NO-GO 轮次预先建，避免作废任务混进 Run：
+
+```bash
+orca orchestration task-create --environment local --run <runId> \
+  --task-title "产品分析" --display-name "产品分析" \
+  --deps '["<评审>"]' \
+  --spec-file "C:/Users/cheng.qun/.agents/skills/wxdl-pipeline/specs/03-product-analysis.md" --json
+```
+
+记下 `<产品分析>` 的 taskId，然后派 worker 到产品经理的工作区：
+
+```bash
+orca orchestration worker-start --environment local --task <产品分析> \
+  --worktree folder:a389260c-d42c-4c73-99b4-92fa608dc090 --agent claude --json
+```
+
+派完结束本轮，等 Orca 唤醒。被唤醒后 `worker-read` 读产品分析报告，把**产品边界、非目标、仍需用户拍板的开放问题、以及"是否可进架构设计"的结论**简要汇报给用户。到此需求阶段流水线整条结束——架构设计、开发、代码评审不在本技能范围内，需要另起流程。
+
+坑：产品分析 worker 读的验证报告/评审报告以上游任务产物为准；spec 里给了本地文件兜底路径（`specs/01-verification-report*.md` / `02-review-report*.md`，取轮次号最大的那份），换需求不用改 spec。
 
 ## 硬性约束
 
@@ -230,3 +253,4 @@ orca orchestration send --environment local \
 | 0.4.0 | 开工前必读三件事：AGENTS.md/DECISIONS.md、GitNexus 分析结果、数据库先查 MCP 是否已配 |
 | 0.5.0 | 需求不再写死：用户现场提供并落盘 00-requirement.md，worker 读它；四个验证问题与评审维度泛化 |
 | 0.6.0 | 开工前必读补上工作区总纲 `C:\wxdl\AGENT.MD`（单数大写，优先级最高）；带入决策项铁律/只读 C:\wxdl 副本/跨仓边界；GitNexus 补报告基线与 FTS 不可用坑 |
+| 0.7.0 | GO 后新增第 7 步「产品分析」：产品经理 bot（`dev-product-manager`，工作区 folder:a389260c…）读需求原话/访谈/验证报告/评审报告，产出目标/非目标/验收契约/成功指标/取舍/开放问题裁决，交架构师；specs/03-product-analysis.md 新增；三角色工位表补 botId |
