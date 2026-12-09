@@ -1,7 +1,7 @@
 ---
 name: wxdl-pipeline
 description: 文心雕龙研发流水线技能（用户提供需求→S0 分层访谈→需求验证→需求评审→NO-GO 打回重做→再评审，最多 3 轮→GO 后产品分析→架构设计，交后端/前端开发）。当用户说"跑文心雕龙流水线 / 启动 wxdl 流水线 / 验证这个需求 / 走一遍需求验证"时触发。需求一律由用户现场提供、不内置；开工前第一时间读工作区总纲 C:\wxdl\AGENT.MD（注意是单数 AGENT.MD，不是 AGENTS.md）再读三个仓库的 AGENTS.md 与工作区 DECISIONS.md、参考 gitnexus 分析结果、查数据库先确认 MCP 是否已配置；再用 requirements-design 的 S0 分层访谈（15 问上限）跟用户把需求问清楚，用 Orca orchestration 命令建任务、派 worker 查库查代码验证需求能不能成立，评审不通过就把意见发回需求分析师重做，GO 后依次派产品经理做产品分析、架构师做架构设计。只做需求、产品边界与架构设计，不碰开发实现、代码评审、测试。
-version: 0.8.0
+version: 0.9.0
 ---
 
 # wxdl-pipeline — 文心雕龙需求验证闭环
@@ -251,7 +251,7 @@ orca orchestration worker-start --environment local --task <架构设计> \
   --worktree folder:caafec59-27ae-4125-830b-49d9e0e0099d --agent claude --json
 ```
 
-派完结束本轮，等 Orca 唤醒。被唤醒后 `worker-read` 读架构设计报告，把**候选方案与 trade-off、ADR 定案、改动面与影响面、给下游的任务拆分、仍需用户拍板的开放问题、以及"是否可进开发"的结论**简要汇报给用户。到此整条流水线结束——开发实现、代码评审、测试不在本技能范围内，需要另起流程。
+派完结束本轮，等 Orca 唤醒。被唤醒后 `worker-read` 读**完整架构文档 + 精简执行版**两份产物，把**候选方案与 trade-off、ADR 定案、改动面与影响面、给下游的任务拆分、仍需用户拍板的开放问题、以及"是否可进开发"的结论**简要汇报给用户；同时把精简版里**最容易卡死的 3 个坑、最低成本试错路径、预算/人力减半的替代方案**点出来。到此整条流水线结束——开发实现、代码评审、测试不在本技能范围内，需要另起流程。
 
 坑：`specs/04-architecture-design.md` 是历史需求的架构设计报告（680 行），**不是 worker 说明书，不要传给 `task-create`，也不要覆盖**；worker 说明书是 `specs/04-architecture-worker.md`。
 
@@ -278,3 +278,4 @@ orca orchestration worker-start --environment local --task <架构设计> \
 | 0.6.0 | 开工前必读补上工作区总纲 `C:\wxdl\AGENT.MD`（单数大写，优先级最高）；带入决策项铁律/只读 C:\wxdl 副本/跨仓边界；GitNexus 补报告基线与 FTS 不可用坑 |
 | 0.7.0 | GO 后新增第 7 步「产品分析」：产品经理 bot（`dev-product-manager`，工作区 folder:a389260c…）读需求原话/访谈/验证报告/评审报告，产出目标/非目标/验收契约/成功指标/取舍/开放问题裁决，交架构师；specs/03-product-analysis.md 新增；三角色工位表补 botId |
 | 0.8.0 | 产品边界就绪后新增第 8 步「架构设计」：架构师 bot（`dev-architect`，工作区 folder:caafec59…）产出候选方案 + ADR + 模块边界 + 影响面 + 下游任务拆分；新增 specs/04-architecture-worker.md（历史报告 04-architecture-design.md 保留不动）；流水线覆盖到架构设计为止 |
+| 0.9.0 | 架构师交付改为**完整架构文档 + 精简执行版**双文档：精简版从完整版提炼，删掉"正确但没用"的话，只留今天能上手的动作、最低成本试错路径（只读→纸面→单点 spike→全量，失败才升级）、预算/人力减半的极端重做版（每个坑配替代方案）、前置预警最容易卡死的 3 个坑；两份都写完才算交付 |
