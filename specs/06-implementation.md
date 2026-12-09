@@ -58,7 +58,7 @@
 | 门禁 | 触发时机 | 通过标准 | 失败动作 | 执行人 |
 |---|---|---|---|---|
 | **开工闸** | 派实施 worker 前 | 用户已确认本工位的施工计划（`RUN_DIR/05-development-plan-backend.md` 或 `-frontend.md`）；每个待改仓报告头记下开工前 `git rev-parse HEAD` + `git status --short` | 不满足就不派工 | 用户（确认）+ bot（记录） |
-| **编译闸** | 每改完一个仓 | **先 `cd` 到该仓白名单绝对路径**（`C:\wxdl\<repo>`，不是你的 cwd），跑后端 `mvn -q compile` / 前端 `npm run build` 退出码 0；且 `cd` 后 `git status --short` **能看到本次改的文件**（见下方「门禁在哪个目录跑」） | 停手，贴**实际执行目录 + 完整命令 + 错误原文**，不进下一个仓 | bot |
+| **编译闸** | 每改完一个仓 | **先 `cd` 到该仓白名单绝对路径**（`C:\wxdl\<repo>`，不是你的 cwd），跑后端 `mvn -q compile` / 前端 `npm run build`（前端两个仓各自跑，见下方表格）退出码 0；且 `cd` 后 `git status --short` **能看到本次改的文件**（见下方「门禁在哪个目录跑」） | 停手，贴**实际执行目录 + 完整命令 + 错误原文**，不进下一个仓 | bot |
 | **测试闸** | 编译通过后 | 在**同一目录**（同一绝对路径）跑后端 `mvn test` 通过；前端回归用例全过（用例清单与编号来自施工计划 §5，**照抄编号、不自造**） | 停手，产出失败清单（用例 + 现象 + 猜测 + 实际执行目录） | bot 跑，**用户本机复核** |
 | **提交闸** | 全部通过后 | **不 commit、不 push**；产出 diff 清单 + 改动文件列表 + 回滚点 | — | 用户自己 commit / push |
 
@@ -70,13 +70,23 @@
 
 命令模板（改哪个仓填哪个绝对路径，**不许省掉 `cd`**）。**先确认你在哪种 shell 里**——`cd /d` 只对 cmd 有效，在 Git Bash 里会直接报错；报错后不要"顺手"就在 cwd 里跑，那是回到假绿灯：
 
-| shell | 切目录写法 | 后端编译 |
-|---|---|---|
-| cmd | `cd /d C:\wxdl\aigc-powerise-api && git status --short && mvn -q compile` | 同左 |
-| PowerShell | `Set-Location C:\wxdl\aigc-powerise-api; git status --short; mvn -q compile` | 同左 |
-| Git Bash | `cd /c/wxdl/aigc-powerise-api && git status --short && mvn -q compile` | 同左 |
+| shell | 切目录（把 `<仓>` 换成下方表格里的目录名） |
+|---|---|
+| cmd | `cd /d C:\wxdl\<仓> && git status --short && <门禁命令>` |
+| PowerShell | `Set-Location C:\wxdl\<仓>; git status --short; <门禁命令>` |
+| Git Bash | `cd /c/wxdl/<仓> && git status --short && <门禁命令>` |
 
-前端把末段换成 `npm run build`。PATH 无 `mvn` 时用仓内 `mvnw`（cmd: `.\mvnw.cmd`、bash: `./mvnw`）或已知的 Maven 绝对路径；**两者都没有就回报环境缺失，不许因此跳过门禁、更不许改判为通过**。首次构建因网络失败时按真实报错回报，不要靠加 `-o` 硬撑。
+白名单共**三个仓，其中前端是两个**（不是只有一个），逐个对应下表：
+
+| 仓 | 绝对路径 | 门禁命令 |
+|---|---|---|
+| 后端 | `C:\wxdl\aigc-powerise-api` | `mvn -q compile` / `mvn test` |
+| 前端 ① | `C:\wxdl\powerise-admin-web` | `npm run build` |
+| 前端 ② | `C:\wxdl\bestv-dragon-web` | `npm run build` |
+
+施工计划 §1 说涉及哪个前端仓就过哪个；**两个都涉及就逐个过门禁**，不许只跑一个就报"前端通过"，也不许漏掉其中一个。计划判 0 行改动的仓不要动（红线 2 与 §二 末段）。前端构建命令以该仓 `package.json` 的 `scripts.build` 为准（默认 `npm run build`）；仓内没有 `build` 脚本就照实回报，不猜、不拿别的脚本凑数。
+
+PATH 无 `mvn` 时用仓内 `mvnw`（cmd: `.\mvnw.cmd`、bash: `./mvnw`）或已知的 Maven 绝对路径；**两者都没有就回报环境缺失，不许因此跳过门禁、更不许改判为通过**。首次构建因网络失败时按真实报错回报，不要靠加 `-o` 硬撑。
 
 **跑之前的两条自证（缺一条即门禁未过）**：
 
