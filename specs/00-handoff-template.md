@@ -12,12 +12,12 @@
 - stage: 01-requirement | 02-review | 03-product | 04-architecture | 05-development-plan | 06-implementation
 - round: <轮次号，无轮次写 1>
 - verdict: GO | NO-GO | READY | DONE | PLAN_READY | IMPL_DONE
-- requirement_fingerprint: <00-requirement.md raw_text 前 60 字 + sha256 前 8 位>
+- requirement_fingerprint: <RUN_DIR/00-requirement.md raw_text 前 60 字 + sha256 前 8 位>
 
 ### inherited_constraints（3–8 条，每条带出处）
 | # | 约束 | source |
 |---|---|---|
-| 1 | | specs/00-requirement.md / 00-interview.md / 00-decisions-hits.md:L\<n\> / 00-conventions.md:\<id\> / 报告原文 §x / file:line |
+| 1 | | RUN_DIR/00-requirement.md / RUN_DIR/00-interview.md / RUN_DIR/00-decisions-hits.md:L\<n\> / specs/00-conventions.md:\<id\> / 报告原文 §x / file:line |
 
 ### open_questions
 | # | 问题 | impact_if_wrong | 是否阻塞下游 |

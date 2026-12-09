@@ -1,10 +1,10 @@
-# 运行时产物：含本次需求原话、访谈、取证/评审/架构/施工报告
-# 只放技能定义文件，产物留在 ~/.agents/skills/wxdl-pipeline/specs/ 本地
-specs/00-requirement.md
-specs/00-interview.md
+# 运行时产物永不入库。
+# v1.3.0 起产物统一写 RUN_DIR（C:\wxdl\.pipeline\<run-dir>\），已不在技能目录内；见 specs/00-run-dir.md
+# 以下为防御性忽略：万一有人在技能目录里临时写了产物，也不会被误提交（旧报告含库地址与账号）
+specs/00-requirement*.md
+specs/00-interview*.md
+specs/00-decisions-hits.md
 specs/0[1-9]-*report*.md
 specs/0[1-9]-*-report*.md
 specs/0[1-9]-*plan*.md
 specs/0[1-9]b-*.md
-specs/03-q12-reconciliation.md
-specs/04-architecture-design.md

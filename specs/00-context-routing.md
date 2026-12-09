@@ -1,8 +1,8 @@
-# 00-context-routing.md — 开工必读分流规则（v1.2.0）
+# 00-context-routing.md — 开工必读分流规则（v1.2.0 起，v1.3.0 增补第 7 节）
 
 > **文档性质**：本文件是分流规则的**总说明**（为什么分流、怎么分、每阶段读什么、省在哪、踩过什么坑），供人查阅和交接。
 > **执行口径**：规则的执行细则以 `SKILL.md` §开工必读 与各 spec 的「输入」段为准；HANDOFF 字段 schema 以 `specs/00-handoff-template.md` 为单一来源；本文件不新增规则、不重复定义 schema。三处若不一致，以 `SKILL.md` 和模板的实际内容为准，并回报修正本文件。
-> **适用版本**：wxdl-pipeline v1.2.0 起。v1.2.0 之前的历史产物不受本规则约束，按本文第 8 节降级处理。
+> **适用版本**：wxdl-pipeline v1.2.0 起；第 7 节「产物落盘」自 v1.3.0 起生效。v1.2.0 之前的历史产物不受分流规则约束，按第 9 节降级处理。
 
 ---
 
@@ -43,6 +43,8 @@
 
 ## 3. 逐阶段速查表：开工到底读什么
 
+> 下表 `00-*` / `0N-*` 的**产物**路径都相对 `RUN_DIR`（`C:\wxdl\.pipeline\<run-dir-name>\`）；写成 `specs/0N-*.md` 的是**定义**（worker 说明书），留在技能目录。两者别混，见第 7 节。
+
 | 阶段 | 必读材料 | 明确不读 | 本阶段产出末尾 |
 |---|---|---|---|
 | **0 访谈** | `AGENT.MD` 全文 + 三仓 `AGENTS.md` + `DECISIONS.md` 一次性检索落卡 + GitNexus + 确认数据库 MCP | — | `00-interview.md`（问题/答案/默认值/假设/理解度自评） |
@@ -55,14 +57,16 @@
 
 ---
 
-## 4. 三张机制卡
+## 4. 三张上下文机制卡
 
-三张卡都是 `specs/` 下的独立文件，单一来源，各 worker spec 只引用、不重复定义。
+> 这里只讲**上下文**卡。第四张卡 `specs/00-run-dir.md`（产物目录约定）不是上下文卡，见第 7 节。
+
+三张卡的定义都在 `specs/` 下，单一来源，各 worker spec 只引用、不重复定义。**例外**：DECISIONS 命中卡是"模板在 `specs/`、数据在 `RUN_DIR`"，因为它是每次需求都要重写的数据而不是定义（见第 7 节）。
 
 | 卡 | 文件 | 作用 | 生命周期 | 与原文关系 |
 |---|---|---|---|---|
 | **L0 常驻约定卡** | `00-conventions.md` | 从 `AGENT.MD` + 三仓 `AGENTS.md` 提炼 16 条硬约定，每条带 `source: file:line` | 换需求或原文更新后重提炼并升版本 | **提炼件**，冲突以原文为准，立即停手回报 |
-| **L0 DECISIONS 命中卡** | `00-decisions-hits.md` | 第 0 步用本次需求关键词一次性检索 1889 行 `DECISIONS.md`，落盘命中条目 + 落地状态 + 行号 | 每次需求**覆盖重写**，下游校验 `requirement_fingerprint` | 禁止通读原文；关键词从 `00-requirement.md` 的 `raw_text` 提取，不套固定词表 |
+| **L0 DECISIONS 命中卡** | 模板 `00-decisions-hits-template.md`（定义）+ 数据 `RUN_DIR/00-decisions-hits.md`（产物） | 第 0 步用本次需求关键词一次性检索 1889 行 `DECISIONS.md`，落盘命中条目 + 落地状态 + 行号 | 每次需求**覆盖重写**，下游校验 `requirement_fingerprint` | 禁止通读原文；关键词从 `RUN_DIR/00-requirement.md` 的 `raw_text` 提取，不套固定词表 |
 | **L1 HANDOFF 模板** | `00-handoff-template.md` | 统一六份报告末尾的 `## HANDOFF` 块格式 | 每轮随报告产出 | schema 单一来源，各 spec 只引用 |
 
 ### DECISIONS 命中卡的处理规则
@@ -109,7 +113,35 @@
 
 ---
 
-## 7. 省在哪：体积对比
+## 7. 产物落盘：定义与产物分离（v1.3.0）
+
+v1.3.0 之前，技能定义和运行时产物混在同一个 `specs/` 目录（23 个文件里 14 个是产物、约 620KB），还被复制进 18 个 bot 副本。四个后果与对应修法：
+
+| 问题 | 证据 | v1.3.0 修法 |
+|---|---|---|
+| 每个 bot 都带着别人的报告 | 每份副本 708KB，其中产物约 620KB | 副本只留定义（约 128KB） |
+| 副本之间会分叉 | 18 份 `specs` 文件数都等于 23 | 产物不进副本，副本只随定义同步 |
+| 换需求时新旧产物串用 | `00-requirement.md` 被覆盖，旧 `01-verification-report*.md` 留在原地，下游靠"轮次最大"猜 | 一次 Run 一个目录，新需求新目录 |
+| 推 GitHub 反复误带产物 | 旧报告含库地址与账号 | 产物在 `C:\wxdl\.pipeline`（`C:\wxdl` 非 git 仓），机制上出不去 |
+
+**目录**：`C:\wxdl\.pipeline\CURRENT`（单行指针）+ `C:\wxdl\.pipeline\<YYYY-MM-DD>-<slug>\`（一次 Run 一个）。
+
+**解析**：读 CURRENT → 拼出 `RUN_DIR` → 校验 `run.json` 的 `requirement_fingerprint`；任一不成立就停手回报，不自己找目录、不退回技能目录写产物。完整规则见 `specs/00-run-dir.md`（单一来源，本节不复述）。
+
+**边界判定**（最容易改错的地方）：同一个 `specs/` 前缀有两种含义——
+
+| 写法 | 含义 | 处理 |
+|---|---|---|
+| `specs/01-requirement.md`、`--spec-file ".../specs/05-development.md"` | **定义**（worker 说明书、机制卡） | 留在技能目录，一个字不改 |
+| `RUN_DIR/01-verification-report*.md`、`RUN_DIR/05-development-plan-backend.md` | **产物** | 全部在 Run 目录 |
+
+**并行写冲突（分离后新引入的风险）**：施工计划的后端/前端两个 worker 跑在**同一个** Run 目录，以前各自写在 bot 副本里不会撞，现在必须靠文件名分开——`05-development-plan-backend.md` / `05-development-plan-frontend.md`。同理架构两份固定名 `04-architecture-design.md` / `04b-architecture-lean-execution.md`。
+
+**写 RUN_DIR 是本职**：各 bot 的 `SOUL.md` 有"外部系统只读"兜底条款，写 Run 目录属本职交付动作，不受该条款限制；扩展边界（是否可写代码仓、库）仍按各 spec 的红线。
+
+---
+
+## 8. 省在哪：体积对比
 
 | 阶段 | 原全量读法 | 分流后 | 省掉的部分 |
 |---|---|---|---|
@@ -124,7 +156,7 @@
 
 ---
 
-## 8. 存量旧报告与质量降级
+## 9. 存量旧报告与质量降级
 
 | 场景 | 处理 |
 |---|---|
@@ -135,7 +167,7 @@
 
 ---
 
-## 9. 反模式（这次真实踩过的坑）
+## 10. 反模式（这次真实踩过的坑）
 
 | ❌ 不要 | 原因 |
 |---|---|
@@ -144,11 +176,15 @@
 | 把 `DECISIONS.md` 1889 行每个阶段通读一遍 | 第 0 步一次检索落卡，第 1–6 阶段复用 |
 | 把 GitNexus / 库实测 / 目标文件行号核对也一起省掉 | 分流只省重复读报告，一手取证不省 |
 | 用 `C:\vueprojects` 等陈旧副本取证 | 只认 `C:\wxdl\` 活跃副本 |
-| 把运行时报告推 GitHub | `.gitignore` 已忽略；GitHub 仓库只放技能定义（README/SKILL/01–06 spec/四张卡），产物留本地；旧报告含库地址账号 |
+| 把运行时报告推 GitHub | `.gitignore` 已忽略；GitHub 仓库只放技能定义（README/SKILL/01–06 spec/五张卡），产物留 `RUN_DIR`；旧报告含库地址账号 |
+| 把报告、需求、访谈写进技能目录 `specs/` | v1.3.0 前的做法，导致 18 份副本各带 620KB 别人的产物、多 bot 写同目录分叉、换需求串用。现在产物一律写 `RUN_DIR` |
+| 后端/前端施工计划写同名文件 | 两个 worker 并行跑在同一 Run 目录，同名会互相覆盖，必须 `-backend` / `-frontend` |
+| 把历史需求的数值 / 表名 / 用例编号写进 worker spec | v1.3.1 前的做法（05/06 里曾有"112 → 49 行"、`model 34 × img_layering`、`ConditionHasher.hash`、R-1/R-4）。spec 是工位说明书，换需求后这些会变成"看似权威的错误答案"，worker 会照着旧需求施工。具体值一律从 `RUN_DIR` 上游产物照抄并标出处，上游没给就写"上游未给 X"并回报 |
+| spec 里给"若涉及则…"留空 | 泛化不等于模糊。每节都要有"本需求不涉及时的写法"（写"本需求无 X" + 判断依据），否则 worker 会自己编内容填空 |
 
 ---
 
-## 10. 落地清单
+## 11. 落地清单
 
 | 文件 | 改动 |
 |---|---|
@@ -156,8 +192,23 @@
 | `01-requirement.md` / `02-review.md` | **输入段不动**（仍读全文）；报告末尾要求附 `## HANDOFF`；02 增加三条卡质量检查项 |
 | `03-product-analysis.md` / `04-architecture-worker.md` | 输入段改为卡优先 + JIT 回原文 |
 | `05-development.md` / `06-implementation.md` | 输入段改为行动版全文 + 上游卡 |
-| `00-conventions.md` / `00-decisions-hits.md` / `00-handoff-template.md` | 新增三张卡，单一来源 |
+| `00-conventions.md` / `00-decisions-hits.md` / `00-handoff-template.md` | 新增三张卡，单一来源（其中 `00-decisions-hits.md` 在 v1.3.0 已拆为模板 + 数据两处） |
 | `00-context-routing.md`（本文件） | 新增分流规则总说明 |
 | `.gitignore` | 新增，忽略运行时产物 |
 
-副本同步范围：6 个 bot × 3 处目录（`skills/`、`.agents/skills/`、`.claude/skills/`）共 18 份，md5 一致。GitHub 仓库 `wxdl-pipeline-repo`，v1.2.0 commit `6f64a43`，tag `v1.2.0`。改完技能需**完全退出 Orca（含托盘）重进**才刷新缓存。
+### v1.3.0 变更（定义与产物分离）
+
+| 文件 | 改动 |
+|---|---|
+| `specs/00-run-dir.md` | **新增**：产物目录约定单一来源（目录结构、CURRENT/run.json 解析三步、写边界、一次 Run 一目录、并行文件名、历史相对引用声明） |
+| `specs/00-decisions-hits-template.md` | **新增**：命中卡模板（定义）；原 `00-decisions-hits.md` 是数据，已迁到 RUN_DIR |
+| `SKILL.md` | §落到哪里改为先解析 RUN_DIR；第 0 步 / 0.5 步落盘路径改 `RUN_DIR/`；L0 命中卡路径改 `RUN_DIR/`；第 7/8 步坑位路径更新；硬性约束新增「技能目录只放定义」；v1.3.0 版本记录 |
+| `01-requirement.md` | 加 RUN_DIR 解析；需求/访谈路径改 `RUN_DIR/`；交付物固定为 `01-verification-report-r<N>.md`；"严格只读"补写 RUN_DIR 例外 |
+| `02-review.md` | 同上；交付物固定为 `02-review-report-r<N>.md`；验证报告兜底路径改 `RUN_DIR/` |
+| `03-product-analysis.md` | 加 RUN_DIR 解析；四份输入路径改 `RUN_DIR/`；命中卡改 `RUN_DIR/`；交付物固定为 `03-product-analysis-report.md` |
+| `04-architecture-worker.md` | 加 RUN_DIR 解析；输入路径改 `RUN_DIR/`；历史架构报告指向历史 Run 目录；两份产物改固定名 `04-architecture-design.md` / `04b-architecture-lean-execution.md` |
+| `05-development.md` | 输入表全部改 `RUN_DIR/`；产物按工位分 `-backend` / `-frontend`；红线 2 补写 RUN_DIR 是本职 |
+| `06-implementation.md` | 加 RUN_DIR 解析；输入按工位分 `-backend` / `-frontend`；报告固定为 `06-implementation-report.md`；写明"两类可写位置、边界不同" |
+| `00-context-routing.md`（本文件） | 新增第 7 节「产物落盘」；第 3/4 节路径标注；原 7–10 节顺延为 8–11 |
+
+副本同步范围：6 个 bot × 3 处目录（`skills/`、`.agents/skills/`、`.claude/skills/`）共 18 份，md5 一致。GitHub 仓库 `wxdl-pipeline-repo`，v1.2.1 commit `e8aad0e`，tag `v1.2.1`；v1.3.0 另打 tag。改完技能需**完全退出 Orca（含托盘）重进**才刷新缓存。

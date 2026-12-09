@@ -1,7 +1,7 @@
 ---
 name: wxdl-pipeline
-description: 文心雕龙研发流水线技能（用户提供需求→S0 分层访谈→需求验证→需求评审→NO-GO 打回重做→再评审，最多 3 轮→GO 后产品分析→架构设计→开发施工计划→用户确认图纸后实施落地）。当用户说"跑文心雕龙流水线 / 启动 wxdl 流水线 / 验证这个需求 / 走一遍需求验证 / 进入开发 / 开始实施"时触发。需求一律由用户现场提供、不内置；开工必读改为**三层按需加载**：第 0/1/2 阶段（访谈/验证/评审，证据链不可压缩）第一时间读工作区总纲 C:\wxdl\AGENT.MD（单数 AGENT.MD，不是 AGENTS.md）再读三个仓库 AGENTS.md 与 DECISIONS.md、参考 gitnexus、查数据库先确认 MCP；第 3–6 阶段（产品/架构/施工/实施，结论继承）只读 L0 约定卡 specs/00-conventions.md + DECISIONS 命中卡 specs/00-decisions-hits.md + 上游报告末尾的 HANDOFF 卡，按需回原文；所有阶段 GitNexus 实测/库实测/目标文件行号核对不省。再用 requirements-design 的 S0 分层访谈（15 问上限）跟用户把需求问清楚，用 Orca orchestration 命令建任务、派 worker 查库查代码验证需求能不能成立，评审不通过就把意见发回需求分析师重做，GO 后依次派产品经理做产品分析、架构师做架构设计、后端架构师与前端开发并行出开发施工计划；用户确认施工计划后，第 10 步按白名单派实施 worker 真写代码，走编译/测试/提交门禁、记回滚点。第 1–9 步只读；第 10 步按白名单可写，环境分级：DEV 可写可回退、STAGE 先问用户授权再写/回退、PROD 禁止一切写操作；不 commit、不 push、不碰 prod。
-version: 1.2.1
+description: 文心雕龙研发流水线技能（用户提供需求→S0 分层访谈→需求验证→需求评审→NO-GO 打回重做→再评审，最多 3 轮→GO 后产品分析→架构设计→开发施工计划→用户确认图纸后实施落地）。当用户说"跑文心雕龙流水线 / 启动 wxdl 流水线 / 验证这个需求 / 走一遍需求验证 / 进入开发 / 开始实施"时触发。需求一律由用户现场提供、不内置；开工必读改为**三层按需加载**：第 0/1/2 阶段（访谈/验证/评审，证据链不可压缩）第一时间读工作区总纲 C:\wxdl\AGENT.MD（单数 AGENT.MD，不是 AGENTS.md）再读三个仓库 AGENTS.md 与 DECISIONS.md、参考 gitnexus、查数据库先确认 MCP；第 3–6 阶段（产品/架构/施工/实施，结论继承）只读 L0 约定卡 specs/00-conventions.md + DECISIONS 命中卡 RUN_DIR/00-decisions-hits.md + 上游报告末尾的 HANDOFF 卡，按需回原文；所有阶段 GitNexus 实测/库实测/目标文件行号核对不省。**技能目录只放定义，所有产物写 RUN_DIR（C:\wxdl\.pipeline\<run-dir-name>\，解析规则见 specs/00-run-dir.md）**。再用 requirements-design 的 S0 分层访谈（15 问上限）跟用户把需求问清楚，用 Orca orchestration 命令建任务、派 worker 查库查代码验证需求能不能成立，评审不通过就把意见发回需求分析师重做，GO 后依次派产品经理做产品分析、架构师做架构设计、后端架构师与前端开发并行出开发施工计划；用户确认施工计划后，第 10 步按白名单派实施 worker 真写代码，走编译/测试/提交门禁、记回滚点。第 1–9 步只读；第 10 步按白名单可写，环境分级：DEV 可写可回退、STAGE 先问用户授权再写/回退、PROD 禁止一切写操作；不 commit、不 push、不碰 prod。
+version: 1.3.1
 ---
 
 # wxdl-pipeline — 文心雕龙需求验证闭环
@@ -20,7 +20,9 @@ version: 1.2.1
 
 ### 落到哪里（关键）
 
-把需求原文**逐字**写进 `specs/00-requirement.md`，作为本轮唯一基准。格式：
+**产物不写进技能目录。** 技能目录 `~/.agents/skills/wxdl-pipeline/` 只放定义（`SKILL.md` + `specs/00-*` 机制卡 + `specs/0N-*` worker 说明书）；一轮 Run 的所有产物写在 `RUN_DIR` 下。`RUN_DIR` 的解析规则、目录结构、写入边界见 `specs/00-run-dir.md`（单一来源）。
+
+先解析 `RUN_DIR`（读 `C:\wxdl\.pipeline\CURRENT` → 目录名 → 校验 `run.json` 的 `requirement_fingerprint`），再把需求原文**逐字**写进 `RUN_DIR/00-requirement.md`，作为本轮唯一基准。格式：
 
 ```
 # 本次需求（用户提供）
@@ -34,7 +36,7 @@ version: 1.2.1
 <如有，逐条列；没有写「无」>
 ```
 
-这份文件是第 0 步访谈的输入、也是第 2 步两个 worker 的必读输入。worker 的 spec 里不再写死任何需求，只让它读这份文件——**换需求不用改 spec，只要重写 00-requirement.md 并重建任务**。
+这份文件是第 0 步访谈的输入、也是第 2 步两个 worker 的必读输入。worker 的 spec 里不再写死任何需求，只让它读这份文件——**换需求不用改 spec，只要新建一个 Run 目录、更新 `CURRENT`、写新的 `00-requirement.md`，再重建任务**。
 
 > 历史案例："多 action 收敛单 action"只是这套流程跑通过的一个例子，已归档在 `C:\wxdl\DECISIONS.md` 等处。它不是本技能的默认需求。
 
@@ -69,7 +71,7 @@ version: 1.2.1
 
 ### L0 — DECISIONS 命中卡（一次检索，全链路复用）
 
-`specs/00-decisions-hits.md`：第 0 步用本次需求关键词一次性全文检索 `C:\wxdl\DECISIONS.md`（1889 行，在父目录不在仓库根），把命中条目 + 落地状态 + 行号落盘。第 1–6 阶段**只读这张卡，不重复检索原文**；卡上 `requirement_fingerprint` 对不上就停手回报。关键词从 `00-requirement.md` 的 raw_text 提取，不套固定词表。
+`RUN_DIR/00-decisions-hits.md`（模板 `specs/00-decisions-hits-template.md`，模板是定义、数据是产物，两者已拆开）：第 0 步把模板复制到 `RUN_DIR`，用本次需求关键词一次性全文检索 `C:\wxdl\DECISIONS.md`（1889 行，在父目录不在仓库根），把命中条目 + 落地状态 + 行号落盘。第 1–6 阶段**只读这张卡，不重复检索原文**；卡上 `requirement_fingerprint` 对不上就停手回报。关键词从 `RUN_DIR/00-requirement.md` 的 raw_text 提取，不套固定词表。
 
 ### L1 — HANDOFF 交接卡（每份报告末尾都附）
 
@@ -107,7 +109,10 @@ version: 1.2.1
 
 ### 第 0 步【前置】：拿到本次需求并落盘
 
-按上面「本次需求（用户提供，不写死）」的规则拿到需求原话，写到 `C:/Users/cheng.qun/.agents/skills/wxdl-pipeline/specs/00-requirement.md`。**这一步没做完，后面全部不做**。落盘后向用户复述一句需求原话确认没跑偏。
+按上面「本次需求（用户提供，不写死）」的规则拿到需求原话，先解析（或新建）`RUN_DIR`，再写到 `RUN_DIR/00-requirement.md`。**这一步没做完，后面全部不做**。落盘后向用户复述一句需求原话确认没跑偏。
+
+- **本轮还没有 Run 目录时**（新需求）：建 `C:\wxdl\.pipeline\<YYYY-MM-DD>-<slug>\`（slug 从需求原话提炼，短、可读、不含空格），写 `run.json`（`run_id` 先填 `pending`，第 1 步 `run-create` 后回填真实值）和 `CURRENT`（单行、无引号、只写目录名）。结构见 `specs/00-run-dir.md`。
+- **已有 Run 要继续**（打回重做等）：直接读 `CURRENT` 解析，校验 `run.json` 指纹；不符就停手回报，不另开目录。
 
 ### 第 0.5 步：S0 分层访谈（必做，不可跳过）
 
@@ -118,7 +123,7 @@ version: 1.2.1
 1. **先分档，再生成**：按 5 个维度（产品目标与用户 / 业务流程与规则 / 数据与系统集成 / 性能安全可靠性 / UI-UX 与验收）各扫一遍，把候选问题分成三档：
    - 🔴 **阻塞性**：不答就无法拆需求 / 定验收 → 必须问
    - 🟡 **补充性**：有合理默认值 → 给默认方案 + 影响说明，让用户确认或改
-   - ⚪ **已知**：代码 / 库 / 配置 / `specs/01-requirement.md`「已知事实」段里已有 → **不问**，直接写结论 + 出处
+   - ⚪ **已知**：代码 / 库 / 配置 / `AGENT.MD` 与 `DECISIONS.md` 里已有 → **不问**，直接写结论 + 出处
 2. **已知项直接从五处取，不重复问**：「开工前必读」读到的 `C:\wxdl\AGENT.MD` 总纲约定（含决策项判别铁律）、三个仓库 `AGENTS.md`、`DECISIONS.md` 相关决策、GitNexus 分析结果、MySQL MCP（`mysql-dev-copy` / `mysql-stage-rds`）查到的真实数据。能从这些地方取到的，不包装成 🔴 问题问用户。
 3. **一次性列出全部问题**，不逐题提问。格式：
 
@@ -132,18 +137,18 @@ version: 1.2.1
 
 **退出条件**（满足才进第 1 步）：🔴 全部有答案；🟡 全部有默认或用户答案；每个 `[假设]` 登记了影响；理解度自评三项（现状 / 目标 / 验收标准）均 ≥70%。任一项不达标，继续澄清，不得以"推进太累"绕过。
 
-**访谈结果落盘**：把访谈记录写到 `C:/Users/cheng.qun/.agents/skills/wxdl-pipeline/specs/00-interview.md`，含：问题与答案表、采用的默认值、登记的假设与影响、理解度自评分数、一句"需求可以进入验证"的结论。这份文件是第 2 步建任务时 spec 的输入——**必须先写文件，再建任务**，因为 `task-create` 会把 spec 内容快照进任务。
+**访谈结果落盘**：把访谈记录写到 `RUN_DIR/00-interview.md`，含：问题与答案表、采用的默认值、登记的假设与影响、理解度自评分数、一句"需求可以进入验证"的结论。这份文件是第 2 步建任务时 spec 的输入——**必须先写文件，再建任务**，因为 `task-create` 会把 spec 内容快照进任务。
 
 ### 第 1 步：新建 Run
 
 ```bash
-orca orchestration run-create --environment local --objective "文心雕龙需求验证闭环：<从 00-requirement.md 摘一句本次需求>" --json
+orca orchestration run-create --environment local --objective "文心雕龙需求验证闭环：<从 RUN_DIR/00-requirement.md 摘一句本次需求>" --json
 ```
-记下 `runId`。
+记下 `runId`，**回填到 `RUN_DIR/run.json` 的 `run_id`**（第 0 步先填的 `pending` 要换成真值，否则下游解析到的是占位符）。
 
 ### 第 2 步：建两个任务，评审依赖验证
 
-spec 用本技能目录下的绝对路径（Orca 会把内容快照进任务，改文件后要重建任务才生效）。`01-requirement.md` 里已要求 worker 先读 `00-requirement.md`（本次需求原话）和 `00-interview.md`（访谈结论）——**换需求时只要重写这两个文件并重建任务，spec 本身不用改**。
+spec 用本技能目录下的绝对路径（Orca 会把内容快照进任务，改文件后要重建任务才生效）。`01-requirement.md` 里已要求 worker 先自己解析 `RUN_DIR`，再读 `RUN_DIR/00-requirement.md`（本次需求原话）和 `RUN_DIR/00-interview.md`（访谈结论）——**换需求时只要新建 Run 目录、写这两个文件并重建任务，spec 本身不用改**。
 
 ```bash
 orca orchestration task-create --environment local --run <runId> \
@@ -231,7 +236,7 @@ orca orchestration worker-start --environment local --task <产品分析> \
 
 派完结束本轮，等 Orca 唤醒。被唤醒后 `worker-read` 读产品分析报告，把**产品边界、非目标、仍需用户拍板的开放问题、以及"是否可进架构设计"的结论**简要汇报给用户。只有结论为"产品边界已就绪，可以进入架构设计"才继续第 8 步；否则停下来找用户补产品边界，不要硬推。
 
-坑：产品分析 worker 读的验证报告/评审报告以上游任务产物为准；spec 里给了本地文件兜底路径（`specs/01-verification-report*.md` / `02-review-report*.md`，取轮次号最大的那份），换需求不用改 spec。
+坑：产品分析 worker 读的验证报告/评审报告以上游任务产物为准；spec 里给了本地文件兜底路径（`RUN_DIR/01-verification-report*.md` / `RUN_DIR/02-review-report*.md`，取轮次号最大的那份），换需求不用改 spec。
 
 ### 第 8 步：产品边界就绪后派架构设计（架构师）
 
@@ -253,7 +258,7 @@ orca orchestration worker-start --environment local --task <架构设计> \
 
 派完结束本轮，等 Orca 唤醒。被唤醒后 `worker-read` 读**完整架构文档 + 精简执行版**两份产物，把**候选方案与 trade-off、ADR 定案、改动面与影响面、给下游的任务拆分、仍需用户拍板的开放问题、以及"是否可进开发"的结论**简要汇报给用户；同时把精简版里**最容易卡死的坑、最低成本试错路径、预算/人力减半的替代方案**点出来。结论为"可进开发"才继续第 9 步；否则停下来找用户，不要硬推。
 
-坑：`specs/04-architecture-design.md` 是历史需求的架构设计报告（680 行），**不是 worker 说明书，不要传给 `task-create`，也不要覆盖**；worker 说明书是 `specs/04-architecture-worker.md`。
+坑：worker 说明书是 `specs/04-architecture-worker.md`，`--spec-file` 传它。历史 Run 目录里的 `04-architecture-design.md`（680 行）是**上一次需求的架构报告**，不是说明书，不要传给 `task-create`、也不要覆盖；本轮架构报告由 worker 写到 `RUN_DIR/04-architecture-design.md`。
 
 ### 第 9 步：可进开发后，并行派后端 + 前端出施工计划
 
@@ -291,7 +296,7 @@ orca orchestration worker-start --environment local --task <前端施工> \
 
 ### 第 10 步：用户确认图纸后，派实施 worker 真写代码（可写，带门禁）
 
-**开工闸（必须先过）**：向用户确认 `05-development-plan.md`，拿到明确"可以开工"。**派工前**在每个待改仓记下回滚点——`git rev-parse HEAD` + `git status --short`，写进报告头。没确认、没记回滚点就不派工。
+**开工闸（必须先过）**：向用户确认 `RUN_DIR/05-development-plan-*.md`（后端 `-backend`、前端 `-frontend`），拿到明确"可以开工"。**派工前**在每个待改仓记下回滚点——`git rev-parse HEAD` + `git status --short`，写进报告头。没确认、没记回滚点就不派工。
 
 用户点头后，建实施任务、派实施 worker（后端按白名单写代码；前端本需求 0 代码改动，只做回归用例验证）：
 
@@ -317,8 +322,10 @@ orca orchestration worker-start --environment local --task <实施后端> \
 
 ## 硬性约束
 
-- **需求必须来自用户本次提供**：没有 `00-requirement.md`（需求原话）就不建 Run。绝不用技能里的历史案例、旧需求或自己脑补的需求替代；换需求只重写 `00-requirement.md` 并重建任务，不改 spec。
-- **开工必读按阶段分流**：第 0/1/2 阶段（访谈/验证/评审）读 `AGENT.MD`（单数大写）+ 三仓 `AGENTS.md` + `DECISIONS.md` 原文 + GitNexus + 确认数据库 MCP，证据链不压缩；第 3–6 阶段只读 L0 约定卡 `specs/00-conventions.md` + DECISIONS 命中卡 `specs/00-decisions-hits.md` + 上游 HANDOFF 卡，按需回原文。GitNexus 实测 / 库实测 / 目标文件行号核对**所有阶段都不省**。
+- **需求必须来自用户本次提供**：没有 `RUN_DIR/00-requirement.md`（需求原话）就不建 Run。绝不用技能里的历史案例、旧需求或自己脑补的需求替代；换需求 = 新建 Run 目录 + 更新 `CURRENT` + 重写 `00-requirement.md` + 重建任务，不改 spec。
+- **worker spec 只写做法、不写需求内容**：`specs/0N-*.md` 是工位说明书，不许出现具体需求的数值、表名、类名、开关名、用例编号、AD 编号——这些一律从 `RUN_DIR` 上游产物照抄并标出处，上游没给就写"上游未给 X"并回报。spec 里残留的任何具体标识符都会被 worker 当成权威答案，换需求后就变成照着旧需求施工。
+- **技能目录只放定义、产物只写 RUN_DIR**：`~/.agents/skills/wxdl-pipeline/` 及其 18 份 bot 副本只存 `SKILL.md` / `README.md` / `specs/00-*` 机制卡 / `specs/0N-*` worker 说明书，**禁止往里写任何报告、需求、访谈、命中卡**（会污染副本、串需求、误提交）。产物一律写 `RUN_DIR`，解析规则与写边界见 `specs/00-run-dir.md`。写 `RUN_DIR` 是本职交付动作，不受 bot `SOUL.md` 的「外部系统只读」兜底条款限制。
+- **开工必读按阶段分流**：第 0/1/2 阶段（访谈/验证/评审）读 `AGENT.MD`（单数大写）+ 三仓 `AGENTS.md` + `DECISIONS.md` 原文 + GitNexus + 确认数据库 MCP，证据链不压缩；第 3–6 阶段只读 L0 约定卡 `specs/00-conventions.md` + DECISIONS 命中卡 `RUN_DIR/00-decisions-hits.md` + 上游 HANDOFF 卡，按需回原文。GitNexus 实测 / 库实测 / 目标文件行号核对**所有阶段都不省**。
 - **HANDOFF 卡必须随报告产出**：六份报告末尾都附 `## HANDOFF` 块（模板 `specs/00-handoff-template.md`），`requirement_fingerprint` 与本轮需求一致；下游默认只读卡，卡不合格等于下游断粮。
 - **S0 访谈不可跳过**：没有访谈记录就不要建 Run。用户明确说"跳过访谈"也要登记未澄清项为 `[假设]`，不能直接开工。
 - **权限分级**：第 1–9 步只读取证/验证/评审/产品分析/架构设计/施工计划，施工阶段只出图纸；**第 10 步按白名单可写**，且必须先过开工闸（用户确认图纸 + 记回滚点）。写权限只在三仓三分支白名单内；**DEV 可写可回退、STAGE 先问用户授权再写/回退、PROD 禁止一切写操作**；全程不 commit、不 push、不碰线上开关。
@@ -343,5 +350,7 @@ orca orchestration worker-start --environment local --task <实施后端> \
 | 1.0.0 | 第 9 步接入开发阶段：后端架构师（`dev-backend`，folder:a89dd90b…）与前端开发（`dev-frontend`，folder:2351c509…）并行出**开发施工计划**，新增 specs/05-development.md；红线写死——只出施工图纸（改动清单/发布顺序/回滚/坑位），不改生产代码、不提交、不写库、不碰 prod；前端 0 改动则出回归用例；流水线覆盖到施工计划为止，代码评审/测试不在范围内 |
 | 1.1.0 | 新增第 10 步「实施」：用户确认施工计划后派实施 worker 按白名单真写代码，新增 specs/06-implementation.md（三仓三分支白名单 + 四道门禁[开工/编译/测试/提交] + 记回滚点 + 环境分级写权限）。**权限从全程只读改为分级**：第 1–9 步仍只读，第 10 步按白名单可写，环境分级 **DEV 可写可回退 / STAGE 先问用户授权再写·回退 / PROD 禁止一切写操作**；不 commit、不 push。工位表补实施工位；两个开发 bot 的 SOUL 红线同步放开 |
 | 1.1.1 | 06 spec 红线首条加**自证身份**：实施 worker 醒来先确认读的是 06 不是 05（两份 spec 输入/工位/工作区几乎一样、只有红线相反），拿错立即停手回报重建任务；机读结论 `PLAN_READY` = 拿错、`IMPL_DONE` = 正确，作为探针 |
-| 1.2.0 | **开工必读分层按需加载**：按信息类型分流——证据链类（访谈/验证/评审）读全文、结论继承类（产品/架构）读 HANDOFF 卡、行动清单类（施工/实施）读行动版全文 + 上游卡。新增 `specs/00-conventions.md`（L0 约定卡，16 条带出处）、`specs/00-decisions-hits.md`（DECISIONS 命中卡，一次检索复用）、`specs/00-handoff-template.md`（HANDOFF 统一模板，六份报告末尾必附）。03/04/05/06 输入段改为卡优先 + JIT 回原文；01/02 输入段不动（评审读全文），只要求报告末尾附卡；GitNexus / 库实测 / 目标文件行号核对不省 |
+| 1.2.0 | **开工必读分层按需加载**：按信息类型分流——证据链类（访谈/验证/评审）读全文、结论继承类（产品/架构）读 HANDOFF 卡、行动清单类（施工/实施）读行动版全文 + 上游卡。新增 `specs/00-conventions.md`（L0 约定卡，16 条带出处）、`specs/00-decisions-hits.md`（DECISIONS 命中卡，一次检索复用；**v1.3.0 起拆为模板 `00-decisions-hits-template.md` + `RUN_DIR/00-decisions-hits.md`**）、`specs/00-handoff-template.md`（HANDOFF 统一模板，六份报告末尾必附）。03/04/05/06 输入段改为卡优先 + JIT 回原文；01/02 输入段不动（评审读全文），只要求报告末尾附卡；GitNexus / 库实测 / 目标文件行号核对不省 |
 | 1.2.1 | 新增 `specs/00-context-routing.md`：v1.2.0 分流规则的独立总说明（10 节：背景实测体积、按信息类型分流总表、逐阶段速查表、三张机制卡、HANDOFF 字段 schema、不省的取证核心、体积对比、存量旧报告降级、反模式、落地清单）。仅文档新增，分流规则与执行口径不变（仍以 SKILL.md + 各 spec 输入段 + 00-handoff-template.md 为准） |
+| 1.3.0 | **定义与产物分离（结构性变更）**：产物从技能目录迁到 `RUN_DIR`（`C:\wxdl\.pipeline\<run-dir-name>\`），技能目录只保留定义。新增 `specs/00-run-dir.md`（产物目录约定单一来源：目录结构、CURRENT/run.json 解析三步、写边界、一次 Run 一目录、历史相对引用声明）；`00-decisions-hits.md` 拆为模板 `00-decisions-hits-template.md`（定义）与 `RUN_DIR/00-decisions-hits.md`（产物）；01–06 全部输入/输出段路径改为 `RUN_DIR/`；施工计划后端/前端改固定文件名 `-backend`/`-frontend` 防并行覆盖；架构产物固定名 `04-architecture-design.md` + `04b-architecture-lean-execution.md`。硬性约束新增「技能目录只放定义」，并明确写 `RUN_DIR` 是本职、不受 SOUL 只读条款限制 |
+| 1.3.1 | **spec 泛化：05/06 不再携带历史需求内容**。05 删除"112 → 49 行 / 48 组"、`match_conditions`/`condition_hash` 取值、`ConditionHasher.hash`/`SHA2(CAST)`、`model 26` 补行、`model 34 × img_layering` 例外行、"jar 不晚于数据"、`test_conf` 重复键、R-1/R-4 回归、4 个固定坑位、减半版 N=50；06 删除 `model 34`、`ConditionHasher`/`SHA2`、`test_conf`、R-1/R-4/R-6、ADR-004。改为「照抄上游产物 + 标出处 + 上游缺失即停手回报」，并给每节补"本需求不涉及时的写法"；05/06 各加「本 spec 不含任何需求内容」读取原则（文件内任何具体标识符视为历史残留、不得照抄）。04 的 `downstream_must_read` 示例去具体化；分流文档反模式补两条（把历史需求数值写进 spec、用留空代替显式「无」）。具体值仍完整保留在 `RUN_DIR` 的 00-requirement / 01 / 03 / 04 / 04b 中 |
