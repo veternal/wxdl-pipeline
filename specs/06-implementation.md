@@ -59,7 +59,7 @@
 |---|---|---|---|---|
 | **开工闸** | 派实施 worker 前 | 用户已确认本工位的施工计划（`RUN_DIR/05-development-plan-backend.md` 或 `-frontend.md`）；每个待改仓报告头记下开工前 `git rev-parse HEAD` + `git status --short` | 不满足就不派工 | 用户（确认）+ bot（记录） |
 | **编译闸** | 每改完一个仓 | **先 `cd` 到该仓白名单绝对路径**（`C:\wxdl\<repo>`，不是你的 cwd），跑后端 `mvn -q compile` / 前端 `npm run build`（前端两个仓各自跑，见下方表格）退出码 0；且 `cd` 后 `git status --short` **能看到本次改的文件**（见下方「门禁在哪个目录跑」） | 停手，贴**实际执行目录 + 完整命令 + 错误原文**，不进下一个仓 | bot |
-| **测试闸** | 编译通过后 | 在**同一目录**（同一绝对路径）跑，**只对本次改动负责、不为全仓存量买单**（判据见 §四「测试闸判什么」）：① 覆盖本次改动的用例必须真跑，`Tests run: N`（N > 0）且 `Failures = 0`、`Errors = 0`；② 跑了更大范围就要与 `RUN_DIR/06-baseline-test-failures.md` 逐条对比，**新增失败必须为 0**；③ 仓里默认 `maven.test.skip=true` 时必须显式打开（`-Dmaven.test.skip=false` 或仓内 CI profile），否则跳过全部用例仍 BUILD SUCCESS；前端回归用例全过（编号来自施工计划 §5，**照抄、不自造**） | 停手，产出失败清单（用例 + 现象 + 猜测 + 实际执行目录）；`Tests run: 0` / `Tests are skipped` / 无 `Tests run` 行 **按未过处理**；**存量失败不算本工位的失败，但必须列进报告并标「非本次引入」** | bot 跑，**用户本机复核** |
+| **测试闸** | 编译通过后 | 在**同一目录**（同一绝对路径）跑，**只对本次改动负责、不为全仓存量买单**（判据见 §四「测试闸判什么」）：① 覆盖本次改动的用例必须真跑，`Tests run: N`（N > 0）且 `Failures = 0`、`Errors = 0`；② 跑了更大范围就要与 `RUN_DIR/06-baseline-test-failures.md` 逐条对比，**新增失败必须为 0**；③ 仓里默认 `maven.test.skip=true` 时必须显式打开（`-Dmaven.test.skip=false` 或仓内 CI profile），否则跳过全部用例仍 BUILD SUCCESS；前端回归用例全过（编号来自施工计划 §5，**照抄、不自造**）；前端仓若有测试脚本（如 `bestv-dragon-web` 的 `test = vitest run`），按同样两条判据走，基线落 `RUN_DIR/06-baseline-test-failures-frontend.md`，仓无 test 脚本则判据①不适用、构建即其全部门禁 | 停手，产出失败清单（用例 + 现象 + 猜测 + 实际执行目录）；`Tests run: 0` / `Tests are skipped` / 无 `Tests run` 行 **按未过处理**；**存量失败不算本工位的失败，但必须列进报告并标「非本次引入」** | bot 跑，**用户本机复核** |
 | **提交闸** | 全部通过后 | **不 commit、不 push**；产出 diff 清单 + 改动文件列表 + 回滚点 | — | 用户自己 commit / push |
 
 **门禁在哪个目录跑（红线 8 的展开，踩了会产假绿灯）**
@@ -85,6 +85,20 @@
 | 前端 ② | `C:\wxdl\bestv-dragon-web` | `npm run build` |
 
 施工计划 §1 说涉及哪个前端仓就过哪个；**两个都涉及就逐个过门禁**，不许只跑一个就报"前端通过"，也不许漏掉其中一个。计划判 0 行改动的仓不要动（红线 2 与 §二 末段）。前端构建命令以该仓 `package.json` 的 `scripts.build` 为准（默认 `npm run build`）；仓内没有 `build` 脚本就照实回报，不猜、不拿别的脚本凑数。
+
+**前端构建的前置事实（v1.3.7 实测，不写会误判）**
+
+1. **跑之前先处理旧 `dist`**。vite 在 `prepareOutDir` 阶段清空输出目录，文件数超过 50 会被宿主的 safe-delete 按批量阈值拦截，抛：
+
+   ```text
+   [safe-delete][SAFE_DELETE_BULK_CONFIRM_REQUIRED] {"count":871,"threshold":50,"targets":["...\\dist\\assets"]}
+   ```
+
+   **这个报错出现在 `N modules transformed` 之后，不是代码错误**，别去翻源码、别改 vite 配置。处置：把旧 `dist` **改名**为 `dist.bak-<时间戳>`（**改名、不删、也不许关宿主的 `CODEBUDDY_SAFE_DELETE_ENABLED` 安全网**），再原样跑门禁命令；报告里写明改名后的目录名。实测两个仓都会撞：`powerise-admin-web` 871 个文件、`bestv-dragon-web` 268 个文件。
+
+2. **两个前端仓的 `build` 含金量不同，按各自的 `scripts.build` 判，不许自加严**。`powerise-admin-web` 的 `scripts.build` 是 `vite build`（**不含类型检查**，仓内存量 68 处 `error TS`）；`bestv-dragon-web` 是 `vue-tsc -b && vite build`（真含类型检查）。⇒ `build` 绿只证明该仓定义的构建链路绿。可以额外跑 `npm run type-check` 作附加信息，但**存量类型错误标「非本次引入」，不许因此判本工位红**，也不许为了让类型检查变绿去改 `tsconfig`、加 `@ts-ignore` 或放宽 `strict`。
+
+3. **测试基线必须与本次同开关状态**。`.env` 里的开关会改变用例结果：实测 `bestv-dragon-web` 在 `VITE_VS2_USE_MODEL_CATALOG=true` 下 **4 failed**，切回 `false` 是 **9 failed**（多出 5 条 `vs2ModelCatalog.modelKey`，目录未注入时拿不到四段身份键）。⇒ 采基线跑的与本次跑的必须处在同一份 `.env` / 环境变量下；两边状态不同，判据②的"新增失败为 0"就没有可比性。报告里写明两边的开关状态；发现差异时先问"是哪一侧的配置造成的"，不要直接算成新增失败。
 
 PATH 无 `mvn` 时用仓内 `mvnw`（cmd: `.\mvnw.cmd`、bash: `./mvnw`）或已知的 Maven 绝对路径；**两者都没有就回报环境缺失，不许因此跳过门禁、更不许改判为通过**。首次构建因网络失败时按真实报错回报，不要靠加 `-o` 硬撑。
 
