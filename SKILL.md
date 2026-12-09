@@ -1,12 +1,12 @@
 ---
 name: wxdl-pipeline
-description: 文心雕龙研发流水线技能（用户提供需求→S0 分层访谈→需求验证→需求评审→NO-GO 打回重做→再评审，最多 3 轮→GO 后产品分析→架构设计→开发施工计划）。当用户说"跑文心雕龙流水线 / 启动 wxdl 流水线 / 验证这个需求 / 走一遍需求验证"时触发。需求一律由用户现场提供、不内置；开工前第一时间读工作区总纲 C:\wxdl\AGENT.MD（注意是单数 AGENT.MD，不是 AGENTS.md）再读三个仓库的 AGENTS.md 与工作区 DECISIONS.md、参考 gitnexus 分析结果、查数据库先确认 MCP 是否已配置；再用 requirements-design 的 S0 分层访谈（15 问上限）跟用户把需求问清楚，用 Orca orchestration 命令建任务、派 worker 查库查代码验证需求能不能成立，评审不通过就把意见发回需求分析师重做，GO 后依次派产品经理做产品分析、架构师做架构设计、后端架构师与前端开发并行出开发施工计划。全流水线只读，开发环节只出施工图纸、不改生产代码、不提交、不碰 prod。
-version: 1.0.0
+description: 文心雕龙研发流水线技能（用户提供需求→S0 分层访谈→需求验证→需求评审→NO-GO 打回重做→再评审，最多 3 轮→GO 后产品分析→架构设计→开发施工计划→用户确认图纸后实施落地）。当用户说"跑文心雕龙流水线 / 启动 wxdl 流水线 / 验证这个需求 / 走一遍需求验证 / 进入开发 / 开始实施"时触发。需求一律由用户现场提供、不内置；开工前第一时间读工作区总纲 C:\wxdl\AGENT.MD（注意是单数 AGENT.MD，不是 AGENTS.md）再读三个仓库的 AGENTS.md 与工作区 DECISIONS.md、参考 gitnexus 分析结果、查数据库先确认 MCP 是否已配置；再用 requirements-design 的 S0 分层访谈（15 问上限）跟用户把需求问清楚，用 Orca orchestration 命令建任务、派 worker 查库查代码验证需求能不能成立，评审不通过就把意见发回需求分析师重做，GO 后依次派产品经理做产品分析、架构师做架构设计、后端架构师与前端开发并行出开发施工计划；用户确认施工计划后，第 10 步按白名单派实施 worker 真写代码，走编译/测试/提交门禁、记回滚点。第 1–9 步只读；第 10 步按白名单可写，环境分级：DEV 可写可回退、STAGE 先问用户授权再写/回退、PROD 禁止一切写操作；不 commit、不 push、不碰 prod。
+version: 1.1.0
 ---
 
 # wxdl-pipeline — 文心雕龙需求验证闭环
 
-一句话启动一条**研发流水线**：S0 分层访谈 → 需求验证 → 需求评审 → 有问题打回重做 → 再评审 → GO 放行 → 产品经理做产品分析 → 架构师做架构设计 → 后端架构师 + 前端开发**并行出施工计划**。**全链路只读**：开发阶段只出施工图纸（改动清单 + 发布顺序 + 回滚 + 坑位），不改生产代码、不提交、不碰 prod；代码评审、测试不在本技能范围内。
+一句话启动一条**研发流水线**：S0 分层访谈 → 需求验证 → 需求评审 → 有问题打回重做 → 再评审 → GO 放行 → 产品经理做产品分析 → 架构师做架构设计 → 后端架构师 + 前端开发**并行出施工计划** → 用户确认图纸后**第 10 步实施落地**（真写代码、走门禁、记回滚点）。**权限分级**：第 1–9 步只读，只出报告与图纸；第 10 步按白名单可写，环境分级 DEV 可写可回退 / STAGE 先问用户授权 / PROD 禁止一切写；全程不 commit、不 push。代码评审、测试自动化不在本技能范围内（实施闸里的编译/测试是自检门禁，不等于独立评审阶段）。
 
 ## 本次需求（用户提供，不写死）
 
@@ -100,6 +100,8 @@ version: 1.0.0
 | 架构设计（产品分析后） | 架构师 | `dev-architect` / 6e9309e7-0854-4293-b560-85e5ed8b3e2d | folder:caafec59-27ae-4125-830b-49d9e0e0099d | specs/04-architecture-worker.md |
 | 开发施工计划（架构后，并行） | 后端架构师 | `dev-backend` / 82aadf9a-0d34-4be5-8310-6e60db5667ee | folder:a89dd90b-0434-4fc8-91d6-5f4474937ace | specs/05-development.md |
 | 开发施工计划（架构后，并行） | 前端开发 | `dev-frontend` / af7255af-ee12-4725-9c35-bec8674113a5 | folder:2351c509-0d34-4a8c-a81d-bdb791446b74 | specs/05-development.md |
+| 实施（用户确认图纸后，可写） | 后端架构师 | `dev-backend` / 82aadf9a-0d34-4be5-8310-6e60db5667ee | folder:a89dd90b-0434-4fc8-91d6-5f4474937ace | specs/06-implementation.md |
+| 实施（前端 0 改动则只验证） | 前端开发 | `dev-frontend` / af7255af-ee12-4725-9c35-bec8674113a5 | folder:2351c509-0d34-4a8c-a81d-bdb791446b74 | specs/06-implementation.md |
 
 角色规范引用 `C:\Users\cheng.qun\.agents\skills\dev-team\agents\`（product-manager / software-architect / backend-architect / frontend-developer / code-reviewer），访谈规则引用 `C:\Users\cheng.qun\.agents\skills\requirements-design\SKILL.md` §3，评审用 `~/.agents/skills/panel-review/SKILL.md`。单一来源，本技能不复制。
 
@@ -285,18 +287,44 @@ orca orchestration worker-start --environment local --task <前端施工> \
   --worktree folder:2351c509-0d34-4a8c-a81d-bdb791446b74 --agent claude --json
 ```
 
-派完结束本轮，等 Orca 唤醒。两份施工计划都回来后 `worker-read` 读，向用户汇报：**改动面摘要、后端逐项清单、前端回归用例、发布顺序铁律、坑位清单、待拍板项**。到此整条流水线结束——**代码评审、测试不在本技能范围内**。
+派完结束本轮，等 Orca 唤醒。两份施工计划都回来后 `worker-read` 读，向用户汇报：**改动面摘要、后端逐项清单、前端回归用例、发布顺序铁律、坑位清单、待拍板项**。汇报完**不要自己进第 10 步**——实施是写操作，必须用户看完图纸明确点头才启动。
 
-**这一环的红线写死在 spec 里，汇报时也要向用户重申**：两份计划都是施工图纸，没有改任何代码、没有提交、没有写库、没有碰 prod。真要动手，等用户看完计划明确点头后另起流程。
+**这一环的红线写死在 spec 里，汇报时也要向用户重申**：两份计划都是施工图纸，没有改任何代码、没有提交、没有写库、没有碰 prod。
 
 坑：两个 worker 用**同一份** `specs/05-development.md`，靠工作区区分前后端；spec 里已写明"前端 0 改动就出回归用例，不要硬造改动"，不必为前端另写 spec。
+
+### 第 10 步：用户确认图纸后，派实施 worker 真写代码（可写，带门禁）
+
+**开工闸（必须先过）**：向用户确认 `05-development-plan.md`，拿到明确"可以开工"。**派工前**在每个待改仓记下回滚点——`git rev-parse HEAD` + `git status --short`，写进报告头。没确认、没记回滚点就不派工。
+
+用户点头后，建实施任务、派实施 worker（后端按白名单写代码；前端本需求 0 代码改动，只做回归用例验证）：
+
+```bash
+orca orchestration task-create --environment local --run <runId> \
+  --task-title "实施（后端）" --display-name "实施（后端）" \
+  --deps '["<后端施工>"]' \
+  --spec-file "C:/Users/cheng.qun/.agents/skills/wxdl-pipeline/specs/06-implementation.md" --json
+
+orca orchestration worker-start --environment local --task <实施后端> \
+  --worktree folder:a89dd90b-0434-4fc8-91d6-5f4474937ace --agent claude --json
+```
+
+派完结束本轮，等 Orca 唤醒。实施 worker 回来后 `worker-read` 读报告，核对**四道门禁是否逐仓通过、diff 清单、改动文件列表、每个仓的开工回滚点**，再向用户汇报。到此整条流水线结束——**代码评审自动化、测试自动化仍是独立阶段，不在本技能范围内**；实施闸里的编译/测试只是自检门禁。
+
+**第 10 步权限分级（汇报时向用户重申，违反即失败）**：
+- 写权限只在白名单三仓三分支内；禁碰 `C:\vueprojects`、master、prod、线上开关。
+- **DEV 可写、可回退**；**STAGE 必须先问用户、拿到本次明确授权才写 / 回退**；**PROD 禁止一切写操作**。
+- 不 commit、不 push、不 merge；改动留在工作区，用户看 diff 后自己提交。
+- 环境判断以实际连接目标为准，不靠目录名猜；连库前先核对是 DEV 还是 STAGE 的 MCP。
+
+坑：第 9 步和第 10 步是**两个不同任务、两份不同 spec**（05 出图纸 / 06 落地），不要拿 05 的 spec 派实施 worker，否则它还是只读、什么都不改。
 
 ## 硬性约束
 
 - **需求必须来自用户本次提供**：没有 `00-requirement.md`（需求原话）就不建 Run。绝不用技能里的历史案例、旧需求或自己脑补的需求替代；换需求只重写 `00-requirement.md` 并重建任务，不改 spec。
 - **开工前三件事必做**：**先读工作区总纲 `C:\wxdl\AGENT.MD`（单数、大写）**，再读三个仓库 `AGENTS.md` / 工作区 `DECISIONS.md`，参考 GitNexus，确认数据库 MCP 是否已配，做完才进第 0 步访谈。这些是既定上下文，不要靠临场发挥或重复问用户。
 - **S0 访谈不可跳过**：没有访谈记录就不要建 Run。用户明确说"跳过访谈"也要登记未澄清项为 `[假设]`，不能直接开工。
-- 全程只读取证/验证/评审/产品分析/架构设计/施工计划；**开发阶段也只读**，只出施工图纸，不改生产代码、不提交、不写库、不碰 prod。
+- **权限分级**：第 1–9 步只读取证/验证/评审/产品分析/架构设计/施工计划，施工阶段只出图纸；**第 10 步按白名单可写**，且必须先过开工闸（用户确认图纸 + 记回滚点）。写权限只在三仓三分支白名单内；**DEV 可写可回退、STAGE 先问用户授权再写/回退、PROD 禁止一切写操作**；全程不 commit、不 push、不碰线上开关。
 - 每条结论要有 file:line 或 SQL 查询结果；没有就写「未找到」。
 - 交付物按验证维度分组、表格化。
 - gate 未放行前不派工；派工后不轮询，等 Orca 唤醒。
@@ -316,3 +344,4 @@ orca orchestration worker-start --environment local --task <前端施工> \
 | 0.8.0 | 产品边界就绪后新增第 8 步「架构设计」：架构师 bot（`dev-architect`，工作区 folder:caafec59…）产出候选方案 + ADR + 模块边界 + 影响面 + 下游任务拆分；新增 specs/04-architecture-worker.md（历史报告 04-architecture-design.md 保留不动）；流水线覆盖到架构设计为止 |
 | 0.9.0 | 架构师交付改为**完整架构文档 + 精简执行版**双文档：精简版从完整版提炼，删掉"正确但没用"的话，只留今天能上手的动作、最低成本试错路径（只读→纸面→单点 spike→全量，失败才升级）、预算/人力减半的极端重做版（每个坑配替代方案）、前置预警最容易卡死的 3 个坑；两份都写完才算交付 |
 | 1.0.0 | 第 9 步接入开发阶段：后端架构师（`dev-backend`，folder:a89dd90b…）与前端开发（`dev-frontend`，folder:2351c509…）并行出**开发施工计划**，新增 specs/05-development.md；红线写死——只出施工图纸（改动清单/发布顺序/回滚/坑位），不改生产代码、不提交、不写库、不碰 prod；前端 0 改动则出回归用例；流水线覆盖到施工计划为止，代码评审/测试不在范围内 |
+| 1.1.0 | 新增第 10 步「实施」：用户确认施工计划后派实施 worker 按白名单真写代码，新增 specs/06-implementation.md（三仓三分支白名单 + 四道门禁[开工/编译/测试/提交] + 记回滚点 + 环境分级写权限）。**权限从全程只读改为分级**：第 1–9 步仍只读，第 10 步按白名单可写，环境分级 **DEV 可写可回退 / STAGE 先问用户授权再写·回退 / PROD 禁止一切写操作**；不 commit、不 push。工位表补实施工位；两个开发 bot 的 SOUL 红线同步放开 |
