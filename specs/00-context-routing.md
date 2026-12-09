@@ -26,9 +26,22 @@
 
 | 信息类型 | 判据 | 读法 | 适用阶段 |
 |---|---|---|---|
-| **证据链类** | 要逐条核对、独立判断真伪 | **全文读** | 第 0/1/2 阶段：访谈、需求验证、需求评审 |
+| **证据链类** | 要逐条核对、独立判断真伪 | **全文读**（`AGENT.MD` + 三仓 `AGENTS.md` + 各阶段报告原文；**`DECISIONS.md` 例外，见下条**） | 第 0/1/2 阶段：访谈、需求验证、需求评审 |
 | **结论继承类** | 只要边界、约束、定案 | **HANDOFF 卡** | 第 3/4 阶段：产品分析、架构设计 |
 | **行动清单类** | 要照着一条条做 | **行动版全文 + 上游卡** | 第 5/6 阶段：施工计划、实施 |
+
+### `DECISIONS.md` 的唯一例外（B-03，v1.3.11 统一口径）
+
+`C:\wxdl\DECISIONS.md` 是 1889 行的历史决策流水，**不适用"证据链类全文读"**，走"检索一次、落卡复用"：
+
+| 动作 | 谁做 | 什么时候 |
+|---|---|---|
+| 用本次需求关键词**全文检索一次**，落 `RUN_DIR/00-decisions-hits.md` | 主聊（第 0 步，不派 worker） | 每个 Run 一次；`requirement_revision` +1 后重做一次 |
+| 读命中卡 | 第 1–6 阶段全部 | 默认且唯一读法 |
+| 卡上命中的条目，**回原文读那几行** | 第 1–6 阶段 | 卡是提炼件，冲突以原文为准；只读卡上带行号的那几条 |
+| 重新全文检索 / 通读 1889 行 | **禁止** | 卡漏项 → 回报主聊要求补检索，不自己重跑 |
+
+> v1.3.10 及之前这里写的是"第 1 阶段明确不读 `DECISIONS.md` 原文"，与 `01-requirement.md` 开工前必读第 1 条"用关键词全文检索"直接矛盾（评审 B-03）。现在的口径是**一次检索归主聊、卡上条目可定点回读、不许重跑全文**，三处（本文件、`SKILL.md` §L0、`01-requirement.md`）措辞一致。
 
 ### 一条铁律（第一版做错、被纠正的地方）
 
@@ -48,7 +61,7 @@
 | 阶段 | 必读材料 | 明确不读 | 本阶段产出末尾 |
 |---|---|---|---|
 | **0 访谈** | `AGENT.MD` 全文 + 三仓 `AGENTS.md` + `DECISIONS.md` 一次性检索落卡 + GitNexus + 确认数据库 MCP | — | `00-interview.md`（问题/答案/默认值/假设/理解度自评） |
-| **1 需求验证** | `00-requirement.md` + `00-interview.md` + L0 约定卡（导航）+ DECISIONS 命中卡 + **证据链原文全文** + GitNexus 实测 + 库实测 | `DECISIONS.md` 原文（1889 行，第 0 步已检索落卡） | 验证报告全文 + `## HANDOFF` 块 |
+| **1 需求验证** | `00-requirement.md` + `00-interview.md` + L0 约定卡（导航）+ DECISIONS 命中卡 + **证据链原文全文**（`AGENT.MD` / 三仓 `AGENTS.md` / 上游报告）+ GitNexus 实测 + 库实测 | `DECISIONS.md` 的**重新全文检索**（1889 行，第 0 步已检索落卡；卡上带行号的条目可定点回读那几行） | 验证报告全文 + `## HANDOFF` 块 |
 | **2 需求评审** | **验证报告全文** + 上游证据链（独立判断）+ L0 约定卡 + DECISIONS 命中卡 + GitNexus 实测 | 被审者的自写摘要（不能替代原文） | 评审报告全文 + `## HANDOFF` 块（GO/NO-GO） |
 | **3 产品分析** | L0 约定卡 + DECISIONS 命中卡 + 01/02 的 HANDOFF 卡；不够用时按卡的 `downstream_must_read` 定点回原文 | 验证/评审报告全文（默认不读） | 产品报告 + `## HANDOFF` 块 |
 | **4 架构设计** | L0 约定卡 + DECISIONS 命中卡 + 03 的 HANDOFF 卡 + 定点回查架构所需段落 | 837 行架构完整版默认不通读，按导航定点回查 | 架构文档 + 精简执行版，均附 `## HANDOFF` |
@@ -66,7 +79,7 @@
 | 卡 | 文件 | 作用 | 生命周期 | 与原文关系 |
 |---|---|---|---|---|
 | **L0 常驻约定卡** | `00-conventions.md` | 从 `AGENT.MD` + 三仓 `AGENTS.md` 提炼 16 条硬约定，每条带 `source: file:line` | 换需求或原文更新后重提炼并升版本 | **提炼件**，冲突以原文为准，立即停手回报 |
-| **L0 DECISIONS 命中卡** | 模板 `00-decisions-hits-template.md`（定义）+ 数据 `RUN_DIR/00-decisions-hits.md`（产物） | 第 0 步用本次需求关键词一次性检索 1889 行 `DECISIONS.md`，落盘命中条目 + 落地状态 + 行号 | 每次需求**覆盖重写**，下游校验 `requirement_digest` + `requirement_revision` | 禁止通读原文；关键词从 `RUN_DIR/00-requirement.md` 取（raw_text 与追加定案都算），不套固定词表 |
+| **L0 DECISIONS 命中卡** | 模板 `00-decisions-hits-template.md`（定义）+ 数据 `RUN_DIR/00-decisions-hits.md`（产物） | 第 0 步用本次需求关键词一次性检索 1889 行 `DECISIONS.md`，落盘命中条目 + 落地状态 + 行号 | 每次需求**覆盖重写**，下游校验 `requirement_digest` + `requirement_revision` | **禁止重新全文检索**（1889 行走一次检索落卡就够了）；卡上带行号的条目**可定点回读原文那几行**，冲突以原文为准；关键词从 `RUN_DIR/00-requirement.md` 取（raw_text 与追加定案都算），不套固定词表 |
 | **L1 HANDOFF 模板** | `00-handoff-template.md` | 统一六份报告末尾的 `## HANDOFF` 块格式 | 每轮随报告产出 | schema 单一来源，各 spec 只引用 |
 
 ### DECISIONS 命中卡的处理规则
@@ -89,7 +102,7 @@
 | `artifact` | 本轮产物文件名 | 定位产物 |
 | `stage` | `01-requirement / 02-review / 03-product / 04-architecture / 05-development-plan / 06-implementation` | 标明阶段 |
 | `round` | 轮次号，无轮次写 1 | 配合 NO-GO 打回的多轮 |
-| `verdict` | 枚举：`GO / NO-GO / READY / DONE / PLAN_READY / IMPL_DONE` | 下游分支判断 + 05/06 拿错探针（`PLAN_READY`=拿错、`IMPL_DONE`=对） |
+| `verdict` | 英文枚举，**按 stage 唯一确定**（映射表见 `00-handoff-template.md` 第 4 条）：01→`READY`/`NOT_READY`、02→`GO`/`NO-GO`、03→`READY`/`NOT_READY`、04→`READY`/`NOT_READY`、05→`PLAN_READY`/`NOT_READY`、06→`IMPL_DONE`/`NOT_READY` | 下游分支判断 + 05/06 拿错探针（`PLAN_READY`=拿错、`IMPL_DONE`=对）；**中文值一律无效**，"已就绪/未就绪"只写正文 |
 | `requirement_digest` | `00-requirement.md` **规范化全文** sha256 前 8 位（含 raw_text 与全部追加/勘误/修订/最终基线小节，算法见 `00-run-dir.md` §三） | 防串需求；v1.3.8 起替代"raw_text 前 60 字"的旧指纹 |
 | `requirement_revision` | `rev N`，取自 `00-requirement.md`「修订登记」最后一行 | 防旧口径办新事；用户改过口径就必须换 revision |
 | `dispatch_id` | 产出本报告的 platform Dispatch ID，非 worker 产出写 `none` | 把"结论"锚到"哪次派工"，不靠 worker 自称角色 |
@@ -224,5 +237,19 @@ v1.3.0 之前，技能定义和运行时产物混在同一个 `specs/` 目录（
 | `specs/00-handoff-template.md` | 卡字段换为 `requirement_digest` / `requirement_revision` / `dispatch_id`；新增旧卡兼容表与「按 artifact 配对，不按轮次猜」规则 |
 | `specs/00-decisions-hits-template.md` | 元信息换 `requirement_digest` + `requirement_revision`；改口径后必须重检索 |
 | `specs/01/02/03/04/05-development.md` | 全部校验点从"指纹"改为"digest + revision"；05 新增红线 5/6（只读自证、快照差值）与机读结论四字段判据；06 新增红线 9、§三 写前自检、开工闸三条件、完成判据四行、机读结论 `approval=` |
+
+### v1.3.11 变更（口径互斥与分支缺失）
+
+| 文件 | 改动 |
+|---|---|
+| `00-context-routing.md`（本文件） | §2 新增「`DECISIONS.md` 的唯一例外」专节（一次检索归主聊 / 卡上条目可定点回读 / 禁止重跑全文）；§2 分流表、§3 速查表第 1 阶段行、§4 命中卡的"与原文关系"、§5 `verdict` schema 四处同步 |
+| `SKILL.md` | §L0 命中卡改为「三种动作表」；§开工必读分流表加脚注；§硬性约束"开工必读按阶段分流"改写；第 4 步改「闸门结果分支（GO / NO-GO 三分类）」；新增「派出去之后：唤醒 / 超时 / 丢失」；新增「输入的信任边界」；新增「命令怎么写（三 shell 对照 + 一律单行）」；第 10 步回滚点扩为六样 |
+| `00-handoff-template.md` | `verdict` 模板行删 `DONE` 增 `NOT_READY`；第 4 条改为 stage→verdict 映射表，明确中文结论只写正文 |
+| `01-requirement.md` | 开工前必读①改为"读命中卡 + 可定点回读 + 标 `[需补检索]`"；`verdict` 限定 READY/NOT_READY；插入信任边界段 |
+| `02-review.md` | 新增「三视角怎么隔离」（按序落笔 / Advocate 复算 ≥2 / Critic ≥3 条含 1 条复算不符 / Judge 只引编号）；交付物要求三段物理分开；插入信任边界段 |
+| `03-product-analysis.md` / `04-architecture-worker.md` | `verdict` 改为 READY/NOT_READY 并禁止中文值；插入信任边界段 |
+| `05-development.md` / `06-implementation.md` | 插入信任边界段；06 回滚点六样、开工闸 ③、§五 回退表（`git apply -R --include`）、§七 判据同步；06 §三 与 `00-dispatch-identity` §五 去掉写死的库名 |
+| `00-conventions.md` | #10 删掉写死的 `IP:端口/库名` |
+| `00-dispatch-identity.md` | 抓手 3 的 `cd` 补三 shell 写法；§五 库名改为 MCP 指向 |
 
 副本同步范围：6 个 bot × 3 处目录（`skills/`、`.agents/skills/`、`.claude/skills/`）共 18 份，md5 一致。GitHub 仓库 `wxdl-pipeline-repo`，v1.2.1 commit `e8aad0e`，tag `v1.2.1`；v1.3.0 另打 tag。改完技能需**完全退出 Orca（含托盘）重进**才刷新缓存。

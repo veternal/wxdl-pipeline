@@ -24,6 +24,8 @@ C:\wxdl\.pipeline\
     00-requirement.md            ← 需求原话（raw_text）
     00-interview.md              ← S0 访谈记录
     00-decisions-hits.md         ← DECISIONS 命中卡（由 00-decisions-hits-template.md 复制填写）
+    00-dispatch-log.md           ← 派工台账（append-only：dispatch_id / task / 工位 / 派工时间 / 参考时长 / 状态 / 收口时间）
+    00-gate-log.md               ← 闸门记录（可并入 00-interview.md 末尾「闸门记录」表，二者择一，别两处都写）
     01-verification-report-r<N>.md
     02-review-report-r<N>.md
     03-product-analysis-report.md
@@ -31,7 +33,12 @@ C:\wxdl\.pipeline\
     04b-architecture-lean-execution.md
     05-development-plan-backend.md
     05-development-plan-frontend.md
+    05-approval-checklist.md     ← 第 9.5 步汇合产出，第 10 步的开工凭据
+    05-rollback-points.md        ← 回滚点六样的正文部分
+    05-rollback-points\<repo>.patch  ← 每仓一份 `git diff HEAD` 全量 patch
     06-implementation-report.md
+    06-baseline-test-failures.md         ← 后端测试基线（动手改之前采）
+    06-baseline-test-failures-frontend.md ← 前端测试基线
 ```
 
 `C:\wxdl` 是七个仓库的共同父目录、**不是 git 仓**，所以产物不会被误提交；`AGENT.MD`、`DECISIONS.md` 也在这一层。

@@ -79,10 +79,18 @@ orca orchestration worker-show --environment local --dispatch <dispatchId> --jso
 06 开工第一件事（先于任何写操作、先于记回滚点之外的任何动作），在**准备写的那个绝对路径**里跑：
 
 ```bash
-cd /d C:\wxdl\<repo>            # cmd；bash 用 cd /c/wxdl/<repo>
-git rev-parse --show-toplevel   # 必须 = C:\wxdl\<repo>，不是 orca\workspaces\...
-git rev-parse --abbrev-ref HEAD # 必须 = 06 §二 白名单里该仓的分支
+# 先按你的 shell 切目录（三者只选一，别混用）
+cd /d C:\wxdl\<repo>              # cmd
+Set-Location C:\wxdl\<repo>       # PowerShell
+cd /c/wxdl/<repo>                 # Git Bash
+
+# 三条断言（切完目录再跑，别在 cwd 里跑）
+git rev-parse --show-toplevel     # 必须 = C:\wxdl\<repo>，不是 orca\workspaces\...
+git rev-parse --abbrev-ref HEAD   # 必须 = 06 §二 白名单里该仓的分支
+git status --short --untracked-files=all | head -5   # 能看到自己改的文件
 ```
+
+> `cd /d` 只对 cmd 有效，在 PowerShell / Git Bash 里会直接报错——报错后**不要"顺手"就在 cwd 里往下跑**，那正是假绿灯的起点（F-01）。三条断言写成单行也一样可以：`Set-Location C:\wxdl\<repo>; git rev-parse --show-toplevel; git rev-parse --abbrev-ref HEAD`。
 
 三个断言全过才允许写：① 路径 `= C:\wxdl\<repo>`；② 分支与白名单逐字一致；③ 该仓在施工计划 §1 的"本次改哪几个仓"里。任一不过 → 停手回报，不许"先改改看"。
 
@@ -130,7 +138,7 @@ identity_check: task=<taskId> dispatch=<dispatchId> worktree=<folder:...> spec_m
 
 | 环境 | 写代码 / 配置 | 写库 | 回退 | 需要用户授权 |
 |---|---|---|---|---|
-| DEV | 允许（白名单分支） | 允许（`aigc_powerise_copy`） | 允许 | 不需要 |
+| DEV | 允许（白名单分支） | 允许（MCP `mysql-dev-copy` 指向的库） | 允许 | 不需要 |
 | STAGE | 先问、授权后动 | 先问、授权后动 | 先问、授权后动 | **每次都要明确授权** |
 | PROD | **禁止一切写** | **禁止一切写** | **禁止一切写** | 禁止（问了也不写） |
 

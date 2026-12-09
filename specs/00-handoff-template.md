@@ -11,7 +11,7 @@
 - artifact: <本轮产物文件名>
 - stage: 01-requirement | 02-review | 03-product | 04-architecture | 05-development-plan | 06-implementation
 - round: <轮次号，无轮次写 1>
-- verdict: GO | NO-GO | READY | DONE | PLAN_READY | IMPL_DONE
+- verdict: GO | NO-GO | READY | NOT_READY | PLAN_READY | IMPL_DONE
 - requirement_digest: <规范化全文 sha256 前 8 位，覆盖 raw_text + 全部追加/勘误/最终基线小节>
 - requirement_revision: <rev N，取自 RUN_DIR/00-requirement.md「修订登记」最后一行>
 - dispatch_id: <产出本报告的 platform Dispatch ID；非 worker 产出的写 none>
@@ -42,7 +42,18 @@ derived_from: [上游 HANDOFF 卡文件名列表]
    - **为什么改**：raw_text 前 60 字在"减少录入次数 → 减数据行"这种改口径下**完全不变**，旧 GO 会一直"有效"。实测一个 Run 的最终基线写在 `00-requirement.md` **第 132 行**，前 60 字根本覆盖不到。
 2. **`requirement_revision` 必须与 `RUN_DIR/run.json` 的 `requirement_revision` 相等**。低于它 = 本报告基于旧口径，**下游停手回报**；高于它 = 报告比登记还新，说明漏登记修订，同样停手回报。
 3. **`dispatch_id` 填平台 ID，不填 worker 自称**。它是"这份报告确实由那个 dispatch 产出"的唯一锚点；填不出就写 `none`（非 worker 产出，例如主聊里手写的报告），不许编。
-4. `verdict` 只填枚举值；02 评审用 GO/NO-GO，03 产品用 READY 或"未就绪"，04 架构用"已就绪/未就绪"，05 用 PLAN_READY，06 用 IMPL_DONE。中文结论写进报告正文，不塞进 `verdict`（枚举之外的值一律视为无效卡，下游按"卡缺失"处理）。
+4. **`verdict` 只填英文枚举，每种 stage 的取值是唯一确定的**（v1.3.11 修 C-03；此前写成"03 产品用 READY 或未就绪、04 用已就绪/未就绪"，中文值不在枚举里，同句自相矛盾）：
+
+   | stage | 通过时 | 不通过时 | 中文结论写哪 |
+   |---|---|---|---|
+   | `01-requirement` | `READY`（取证完成、需求成立或已定"需产品先决定什么"） | `NOT_READY`（缺关键取证 / 需求不成立） | 报告正文末句 |
+   | `02-review` | `GO` | `NO-GO` | 报告正文末句 |
+   | `03-product` | `READY`（产品边界已就绪） | `NOT_READY`（边界未就绪，需先补 X） | 报告正文末句 |
+   | `04-architecture` | `READY`（架构方案已就绪，可进开发） | `NOT_READY`（需先补 X） | 报告正文末句 |
+   | `05-development-plan` | `PLAN_READY` | `NOT_READY`（机读结论 `can_start_dev=no`） | 报告正文末句 |
+   | `06-implementation` | `IMPL_DONE` | `NOT_READY`（门禁未过 / 超授权） | 报告正文末句 |
+
+   **中文结论（"已就绪 / 未就绪 / 可以进开发"）一律写报告正文的末句，不进 `verdict`**。枚举之外的值（含旧版的 `DONE`）一律视为**无效卡**，下游按"卡缺失"处理；`verdict: DONE` 是 v1.3.10 及之前的历史写法，读到就按 `IMPL_DONE` 理解但记 `low`。
 5. `inherited_constraints` 每条必须有 `source`，不许写"经验判断"；本轮新增的约束标 `source: 本报告 §x`。
 6. `pitfalls` 恰好 3 条，写本轮具体坑，不套通用模板；架构阶段已有的 3 坑可直接继承，但 source 要标清。
 7. `downstream_must_read` 是"卡不够用时回原文哪里找"的导航，3–5 条，带文件名 + 小节名。

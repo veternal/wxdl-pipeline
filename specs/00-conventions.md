@@ -17,7 +17,7 @@
 | 7 | `impact` 只算单仓，跨仓消费者（web/admin）不在计数内，跨仓改动手工评估另一端 | AGENT.MD:182 |
 | 8 | 本版七仓索引不含 FTS：`ftsProfile=full` 是假象，真可用看 `capabilities.fts`；定位靠 `clusters`/`query`/`cypher`/`impact`，不用 BM25 | AGENT.MD:6, :209 |
 | 9 | 索引新鲜度：查 `gitnexus://repo/{name}/context`；stale 就提示用户重跑，技能不自跑、不下载 | AGENT.MD:76-79, :208 |
-| 10 | 环境分级：DEV api `10.212.1.28:31007` / MySQL `10.212.1.28:33061/aigc_powerise_copy`（`aigc_powerise_dev` 是空库别连）；STAGE api `10.212.1.28:31006`；PROD 只读账号 | AGENT.MD:108-137 |
+| 10 | 环境分级三级：DEV 可写可回退 / STAGE 先问用户再写·回退 / PROD 禁止一切写。**连接地址与库名不在本卡复述**（本卡随技能推 GitHub，写死内网 `IP:端口/库名` 等于把连接信息发出去）——取法：`C:\wxdl\AGENT.MD` §环境 与数据库清单，或 Orca 已配 MCP（`mysql-dev-copy` / `mysql-stage-rds`）的真实配置；连之前按实际连接目标确认是 DEV 还是 STAGE，不靠目录名猜 | AGENT.MD:108-137 |
 | 11 | api 根 pom 默认 `maven.test.skip=true`，无 CI 门禁；bot 的"测试通过"不算最终结论，以用户本机复核为准 | AGENT.MD:185 |
 
 ## 仓库级（source: 各仓 `AGENTS.md`）
