@@ -1,12 +1,12 @@
 ---
 name: wxdl-pipeline
 description: 文心雕龙研发流水线技能（用户提供需求→S0 分层访谈→需求验证→需求评审→NO-GO 打回重做→再评审，最多 3 轮→GO 后产品分析→架构设计→开发施工计划→用户确认图纸后实施落地）。当用户说"跑文心雕龙流水线 / 启动 wxdl 流水线 / 验证这个需求 / 走一遍需求验证 / 进入开发 / 开始实施"时触发。需求一律由用户现场提供、不内置；开工必读改为**三层按需加载**：第 0/1/2 阶段（访谈/验证/评审，证据链不可压缩）第一时间读工作区总纲 C:\wxdl\AGENT.MD（单数 AGENT.MD，不是 AGENTS.md）再读三个仓库 AGENTS.md 与 DECISIONS.md、参考 gitnexus、查数据库先确认 MCP；第 3–6 阶段（产品/架构/施工/实施，结论继承）只读 L0 约定卡 specs/00-conventions.md + DECISIONS 命中卡 RUN_DIR/00-decisions-hits.md + 上游报告末尾的 HANDOFF 卡，按需回原文；所有阶段 GitNexus 实测/库实测/目标文件行号核对不省。**技能目录只放定义，所有产物写 RUN_DIR（C:\wxdl\.pipeline\<run-dir-name>\，解析规则见 specs/00-run-dir.md）**。再用 requirements-design 的 S0 分层访谈（15 问上限）跟用户把需求问清楚，用 Orca orchestration 命令建任务、派 worker 查库查代码验证需求能不能成立，评审不通过就把意见发回需求分析师重做，GO 后依次派产品经理做产品分析、架构师做架构设计、后端架构师与前端开发并行出开发施工计划；用户确认施工计划后，第 10 步按白名单派实施 worker 真写代码，走编译/测试/提交门禁、记回滚点。第 1–9 步只读；第 10 步按白名单可写，环境分级：DEV 可写可回退、STAGE 先问用户授权再写/回退、PROD 禁止一切写操作；不 commit、不 push、不碰 prod。
-version: 1.3.8
+version: 1.3.9
 ---
 
 # wxdl-pipeline — 文心雕龙需求验证闭环
 
-一句话启动一条**研发流水线**：S0 分层访谈 → 需求验证 → 需求评审 → 有问题打回重做 → 再评审 → GO 放行 → 产品经理做产品分析 → 架构师做架构设计 → 后端架构师 + 前端开发**并行出施工计划** → 用户确认图纸后**第 10 步实施落地**（真写代码、走门禁、记回滚点）。**权限分级**：第 1–9 步只读，只出报告与图纸；第 10 步按白名单可写，环境分级 DEV 可写可回退 / STAGE 先问用户授权 / PROD 禁止一切写；全程不 commit、不 push。代码评审、测试自动化不在本技能范围内（实施闸里的编译/测试是自检门禁，不等于独立评审阶段）。
+一句话启动一条**研发流水线**：S0 分层访谈 → 需求验证 → 需求评审 → 有问题打回重做 → 再评审 → GO 放行 → 产品经理做产品分析 → 架构师做架构设计 → 后端开发 + 前端开发**并行出施工计划** → 用户确认图纸后**第 10 步实施落地**（真写代码、走门禁、记回滚点）。**权限分级**：第 1–9 步只读，只出报告与图纸；第 10 步按白名单可写，环境分级 DEV 可写可回退 / STAGE 先问用户授权 / PROD 禁止一切写；全程不 commit、不 push。代码评审、测试自动化不在本技能范围内（实施闸里的编译/测试是自检门禁，不等于独立评审阶段）。
 
 ## 本次需求（用户提供，不写死）
 
@@ -109,9 +109,9 @@ C:\Users\cheng.qun\.claude\skills\wxdl-pipeline\      ← 目录联接，内容�
 | 需求评审 | 评审师 | `bot-2` / ca83dce9-1079-46a7-9405-b99979fe8290 | folder:044204cb-6b17-48f5-a18c-ca49c2481f57 | 只读 | specs/02-review.md |
 | 产品分析（GO 后） | 产品经理 | `dev-product-manager` / e5ecfaad-4d90-474d-99e2-efbde90b980c | folder:a389260c-d42c-4c73-99b4-92fa608dc090 | 只读 | specs/03-product-analysis.md |
 | 架构设计（产品分析后） | 架构师 | `dev-architect` / 6e9309e7-0854-4293-b560-85e5ed8b3e2d | folder:caafec59-27ae-4125-830b-49d9e0e0099d | 只读 | specs/04-architecture-worker.md |
-| 开发施工计划（架构后，并行） | 后端架构师 | `dev-backend` / 82aadf9a-0d34-4be5-8310-6e60db5667ee | folder:a89dd90b-0434-4fc8-91d6-5f4474937ace | 只读 | specs/05-development.md |
+| 开发施工计划（架构后，并行） | 后端开发 | `dev-backend` / 82aadf9a-0d34-4be5-8310-6e60db5667ee | folder:a89dd90b-0434-4fc8-91d6-5f4474937ace | 只读 | specs/05-development.md |
 | 开发施工计划（架构后，并行） | 前端开发 | `dev-frontend` / af7255af-ee12-4725-9c35-bec8674113a5 | folder:2351c509-0d34-4a8c-a81d-bdb791446b74 | 只读 | specs/05-development.md |
-| 实施（用户确认图纸后，可写） | 后端架构师 | `dev-backend` / 82aadf9a-0d34-4be5-8310-6e60db5667ee | folder:a89dd90b-0434-4fc8-91d6-5f4474937ace | **可写** | specs/06-implementation.md |
+| 实施（用户确认图纸后，可写） | 后端开发 | `dev-backend` / 82aadf9a-0d34-4be5-8310-6e60db5667ee | folder:a89dd90b-0434-4fc8-91d6-5f4474937ace | **可写** | specs/06-implementation.md |
 | 实施（前端 0 改动则只验证） | 前端开发 | `dev-frontend` / af7255af-ee12-4725-9c35-bec8674113a5 | folder:2351c509-0d34-4a8c-a81d-bdb791446b74 | **可写** | specs/06-implementation.md |
 
 **这张表的「读写」列不是权限，是约定。** 平台侧没有权限参数（`worker-start` 18 个参数里没有）、bot 也没有工具白名单（`bot.json` 只有 id/name/agent/avatar/members/skillProjects），所以同一个 bot、同一个 folder 派出去的 05 和 06，**平台完全无法区分谁能写**。凡声称"已隔离"都是假话——落地靠 `specs/00-dispatch-identity.md` 的三个抓手（权限询问 deny / 四元组核对 / 写前路径自检）。
@@ -289,9 +289,11 @@ orca orchestration worker-start --environment local --task <产品分析> \
 
 坑：产品分析 worker 读的验证报告/评审报告以上游任务产物为准；spec 里给了本地文件兜底路径（`RUN_DIR/01-verification-report*.md` / `RUN_DIR/02-review-report*.md`，取轮次号最大的那份），换需求不用改 spec。
 
-### 第 8 步：产品边界就绪后派架构设计（架构师）
+### 第 8 步：产品边界就绪后派架构设计（架构师，一份覆盖前后端）
 
-同样**先建任务再派工**，只在产品分析结论为"边界已就绪"时做：
+同样**先建任务再派工**，只在产品分析结论为"边界已就绪"时做。
+
+**只派一个架构 worker、只出一份架构**（v1.3.9）：前端与后端的模块边界、依赖方向、**接口契约**、任务拆分全在同一份文档里定，**不要拆成"后端架构 + 前端架构"两套**。契约分两处写必然对不上，等第 9 步两份施工计划撞车再调和已经晚了。
 
 ```bash
 orca orchestration task-create --environment local --run <runId> \
@@ -314,6 +316,8 @@ orca orchestration worker-start --environment local --task <架构设计> \
 ### 第 9 步：可进开发后，并行派后端 + 前端出施工计划
 
 架构结论为"可进开发"时，**建两个任务、并行派两个 worker**（后端改代码、前端本需求大概率 0 改动但要出回归用例，两边互不依赖）：
+
+两个工位**依赖的是同一个架构任务、读的是同一份架构文档**。施工计划里的接口相关内容必须**照抄架构 §6 契约表**，不许后端在计划里"顺手优化一下字段"、前端在计划里"按自己的理解再写一版"——两份计划对不上时，第 9.5 步汇合会直接判冲突，白跑一轮。
 
 ```bash
 # 后端施工计划
@@ -476,3 +480,4 @@ orca orchestration worker-start --environment local --task <实施后端> \
 | 1.3.6 | **测试闸重新定义：只对本次改动负责，不为全仓存量买单**（用户定案 2026-12-09：存量测试异常一律不修）。`06-implementation.md` §四新增「测试闸判什么」一节 + 测试闸表格行改写 + §七 判据同步。判据两条：① 覆盖本次改动的用例必须真跑且 `Failures = Errors = 0`（`Tests run: N`，N > 0）；② 若跑了更大范围，须与 `RUN_DIR/06-baseline-test-failures.md` 基线逐条对比，**出现基线之外的 `类名#方法名` 即判红**。基线必须在**动手改之前**跑、条目精确到 `类名#方法名`；拿不到基线时用 `-pl <模块> -am -DskipTests install` 装上游 jar + `-pl <模块> -Pci test` 单模块跑，并在报告里声明「未覆盖上游模块测试」；存量失败单列成表并标「非本次引入」。**严禁**为让门禁变绿而删用例、注释断言、加 `@Disabled`、放宽断言或改别的模块测试（伪造门禁）；缩 `-Dtest` 范围允许但必须写明未覆盖多少。依据：本仓实测 `aigc-dc` 全模块 559 用例 / 9 failures / 26 errors（编辑器渲染、视频帧、模型策略、资产导入、WebP，与 VS2 路由无关），且 `aigc-system` 测试源码本身编译失败（`SystemUserManageServiceCreateTest:55` 的 `any()` 撞 `BaseMapper.insert(T)`/`insert(Collection<T>)` 重载）⇒「必须全绿」在真实仓永远不可达，旧判据会把每轮实施都判死 |
 | 1.3.7 | **前端门禁补三条前置事实**（2026-12-09 两仓实测）。`06-implementation.md` §四 三仓对照表后新增「前端构建的前置事实」：① vite `prepareOutDir` 清空旧 `dist` 会被宿主 safe-delete 按批量阈值（50）拦截，报 `[safe-delete][SAFE_DELETE_BULK_CONFIRM_REQUIRED]`，**报错发生在 `N modules transformed` 之后、不是代码错误**；处置是旧 `dist` 改名 `dist.bak-<ts>`，不删、也不许关 `CODEBUDDY_SAFE_DELETE_ENABLED`；实测 `powerise-admin-web` 871 文件、`bestv-dragon-web` 268 文件必然撞。② 两仓 `scripts.build` 含金量不同：`powerise-admin-web` 只有 `vite build`（**不含类型检查**，存量 68 处 `error TS`），`bestv-dragon-web` 是 `vue-tsc -b && vite build`；按各自脚本判门禁，额外跑 `type-check` 只能作附加信息，存量类型债标「非本次引入」，不许改 `tsconfig`/加 `@ts-ignore` 去凑绿。③ 测试基线必须与本次**同开关状态**：`bestv-dragon-web` 在 `VITE_VS2_USE_MODEL_CATALOG=true` 下 4 failed、`false` 下 9 failed（多 5 条 `vs2ModelCatalog.modelKey`），两边状态不同则判据②「新增失败为 0」失去可比性。另：测试闸行补「前端仓有 `test` 脚本（如 vitest）按同一两条判据走，基线落 `06-baseline-test-failures-frontend.md`；无 test 脚本则构建即全部门禁」 |
 | 1.3.8 | **第一批 BLOCKER 修复：把"纸面权限"换成"可核对 + 可拒绝"**（第三方独立评审 D-01 / F-02 / E-01 / A-04 / C-01）。新增机制卡 `specs/00-dispatch-identity.md`（单一来源），先摆实测事实：`worker-start` 18 个参数**无任何权限参数**、`bot.json` **无工具白名单** ⇒「05 只读 / 06 可写」在平台侧没有强制拦截，任何"已隔离"都是假话。三个真实抓手：① **权限询问 deny**——01–05 触发任何写类询问一律 `deny`，06 超出审批清单授权范围的路径/分支/环境也一律 `deny`，`approve` 只在本次已授权时用并留痕；② **四元组核对**（F-02）——派工后 `dispatch-show` + `worker-show` 核对 `taskId` / `dispatchId` / `worktree` / spec md5，**所有命令（含 `worker-read`）统一带 `--environment local`**（旧示例漏过它）；③ **写前自检**（D-01）——06 进仓前断言 `rev-parse --show-toplevel` = `C:\wxdl\<repo>`、`--abbrev-ref HEAD` = 白名单分支、该仓在计划 §1 在册。E-01：05 spec 补「只读自证」红线——三仓 `git status --short --untracked-files=all` 为空 + `guard_actions: deny=N approve=0`，并明确 marker（`PLAN_READY`/`IMPL_DONE`）只能事后识别错派、不能证明写权限。A-04：新增**第 9.5 步「汇合双计划 + 出审批清单」**——两份计划必须都在、`blockers=0` 且 `can_start_dev=yes`、范围无冲突，产出 `RUN_DIR/05-approval-checklist.md`（`approval_id` + 两份计划 md5 + 合并写入授权表 + 用户授权原话）；第 10 步 `--deps` 改为**同时挂两个施工任务**，开工闸改认审批清单。C-01：指纹口径从「raw_text 前 60 字 + sha256 前 8 位」改为 **`requirement_digest`（raw_text + 全部追加/勘误/最终基线小节的规范化全文摘要）+ `requirement_revision`**，双字段校验；用户改口径必须 append 修订登记、revision +1、旧 GO 立即作废；HANDOFF 卡新增 `dispatch_id`，上游报告按卡上 `artifact` 定位，「轮次最大」只作兜底且须写明理由。起因：实测某 Run 的 `00-requirement.md` 在 raw_text 之后堆了 7 个追加/勘误小节、最终基线在第 132 行，改口径对前 60 字毫无影响 |
+| 1.3.9 | **架构阶段改为"一份统一架构"，角色名纠正为「后端开发」**（用户定案）。① `04-architecture-worker.md` 开头新增声明：「两份文档」指完整版 + 精简版，**不是后端一份、前端一份**；架构只产出一份，前后端模块边界 / 依赖方向 / 契约 / 任务拆分全在同一份里定——契约分两处写必然对不上，等第 9 步两份施工计划撞车再调和已经晚了。② 第 4 节新增**前端四层覆盖要求**（路由 / 页面与组件 / 状态 / 数据获取，每层必须给 `file:line`）；改前实测：「前端」在 04 里只出现 4 次且全是角色名与归属枚举，`组件`/`路由`/`状态管理`/`接口契约` 命中 **0** ——名义上覆盖前后端、实质只覆盖后端，这也是此前架构层没给前端约束、施工计划无依据可抄的根因。③ **新增 §6 前后端接口契约**（10 列表 + 5 条硬要求：每个跨仓功能不漏行、字段写到能照抄、失败与降级由架构定、兼容两态都写、仍不写方法签名与 DDL），原 6–9 节顺延为 7–10；下游 `downstream_must_read` 强制含 §6。④ 第 10 节开工必读改为**后端开发 / 前端开发分开写**各 3–5 条（后端侧重领域边界与发布顺序，前端侧重路由状态与降级）。⑤ 角色名「后端架构师」→「后端开发」：`dev-backend` 干的是 05 施工计划 + 06 实施，从不做架构设计，叫架构师名不副实；**只改角色显示名，bot 名 `dev-backend` 不动**（平台实体，改名会断历史派工记录关联、要重配 folder）。⑥ 顺带修正两处既有错误：HANDOFF 卡里「完整版 §6 ADR 编号」实际 ADR 在 §3；交付物子节 `### 6. HANDOFF` 与正文节号撞车，改为 `### C.`。⑦ 第 9 步补一句：两个工位的接口内容必须照抄 §6 契约表，不许各自改写。 |

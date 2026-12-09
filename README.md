@@ -1,6 +1,6 @@
 # wxdl-pipeline
 
-文心雕龙研发流水线技能，用于 Orca。当前版本 **v1.3.8**。
+文心雕龙研发流水线技能，用于 Orca。当前版本 **v1.3.9**。
 
 > **需求由用户提供，技能不内置任何具体需求。** 每次启动先把用户给的需求原话写到本轮 `RUN_DIR/00-requirement.md`，worker 读它；换需求不用改 spec——**spec 里不含任何具体需求的数值、表名、类名、用例编号**（v1.3.1 起）。
 
@@ -22,8 +22,8 @@
 - **需求验证**：派 worker 查库 + 查代码，验证**用户本次提供的需求**能不能成立。
 - **需求评审**：评审验证报告给 GO / NO-GO；NO-GO 把意见发回需求分析师重做，最多 3 轮。
 - **产品分析（GO 后）**：产品经理读需求原话/访谈/验证报告/评审报告，产出目标与非目标、验收契约、成功指标、取舍清单、开放问题裁决，交架构师开工。工位：`dev-product-manager` bot，工作区 `folder:a389260c-d42c-4c73-99b4-92fa608dc090`。
-- **架构设计（产品边界就绪后）**：架构师读需求原话/访谈/验证报告/评审报告/产品分析报告，产出**两份文档**：① 完整架构文档（候选方案 + trade-off、ADR、模块边界、影响面、下游任务拆分）；② 精简执行版（从完整版提炼：今天就能上手的动作、最低成本试错路径、预算/人力减半的极端重做版并给每个坑配替代方案、前置预警最容易卡死的坑）。工位：`dev-architect` bot，工作区 `folder:caafec59-27ae-4125-830b-49d9e0e0099d`。
-- **开发施工计划（架构可进开发后，并行）**：后端架构师 + 前端开发各出一份施工计划（改动清单、迁移映射、发布顺序与回滚、坑位清单、减半版）。**只读**：不改代码、不提交、不写库、不碰 prod；前端若 0 改动则只出回归用例。工位：`dev-backend`（`folder:a89dd90b-0434-4fc8-91d6-5f4474937ace`）、`dev-frontend`（`folder:2351c509-0d34-4a8c-a81d-bdb791446b74`）。
+- **架构设计（产品边界就绪后）**：架构师读需求原话/访谈/验证报告/评审报告/产品分析报告，产出**两份文档**：① 完整架构文档（候选方案 + trade-off、ADR、模块边界、**前后端接口契约**、影响面、下游任务拆分）；② 精简执行版（从完整版提炼：今天就能上手的动作、最低成本试错路径、预算/人力减半的极端重做版并给每个坑配替代方案、前置预警最容易卡死的坑）。**架构只产出一份，不分"后端架构 + 前端架构"两套**（v1.3.9）——契约分两处写必然对不上，施工阶段再调和已经晚了；前端侧必须落到路由/组件/状态/数据获取四层，后端侧落到模块/服务/领域层。工位：`dev-architect` bot，工作区 `folder:caafec59-27ae-4125-830b-49d9e0e0099d`。
+- **开发施工计划（架构可进开发后，并行）**：后端开发 + 前端开发各出一份施工计划（改动清单、迁移映射、发布顺序与回滚、坑位清单、减半版）；**接口相关内容照抄架构 §6 契约表，不许各自改写**。**只读**：不改代码、不提交、不写库、不碰 prod；前端若 0 改动则只出回归用例。工位：`dev-backend`（`folder:a89dd90b-0434-4fc8-91d6-5f4474937ace`）、`dev-frontend`（`folder:2351c509-0d34-4a8c-a81d-bdb791446b74`）。
 - **双计划汇合（v1.3.8 新增第 9.5 步）**：两份计划**都回来**才算汇合——要求 `blockers=0`、`can_start_dev=yes`、前后端改动范围无冲突；通过后产出 `RUN_DIR/05-approval-checklist.md`（`approval_id` + 两份计划 md5 + 合并写入授权表 + 用户授权原话），作为第 10 步的**唯一开工凭据**。只回来一份、或 `blockers>0`，一律不进实施。
 - **实施（用户确认审批清单后，可写）**：过开工闸（`05-approval-checklist.md` 在手 + 报告头记下开工前 `git rev-parse HEAD` / `git status --short`）后派实施 worker 按白名单真写代码，走四道门禁（开工/编译/测试/提交）、记回滚点、产出 diff 交用户验收。写权限只限三仓三分支白名单；**DEV 可写可回退 / STAGE 先问用户授权 / PROD 禁止一切写**，不 commit 不 push。前端是否可改以产品分析报告结论为准，结论为 0 行代码改动时只做回归用例验证。工位：`dev-backend` / `dev-frontend`（同上工作区）。
 - **产物落盘（v1.3.0 起）**：所有需求、访谈、报告、施工计划、实施报告一律写本轮 `RUN_DIR`（`C:\wxdl\.pipeline\<YYYY-MM-DD>-<slug>\`），技能目录只放定义。worker 首步读 `C:\wxdl\.pipeline\CURRENT` 定位 `RUN_DIR`，并做**双字段校验**（v1.3.8 起）：`requirement_digest`（raw_text + 全部追加/勘误/最终基线小节的规范化全文摘要）+ `requirement_revision`（修订号），任一不符就停手回报。**用户改口径必须 append 修订登记、revision +1，旧 GO 立即作废**。
@@ -73,6 +73,7 @@
 
 | 版本 | 改动 |
 |---|---|
+| v1.3.9 | **架构阶段改为"一份统一架构"，角色名纠正为「后端开发」**：`04` 开头声明架构只产一份（不是后端/前端各一份）；第 4 节补前端四层覆盖要求（路由 / 组件 / 状态 / 数据获取，各带 `file:line`）；**新增 §6 前后端接口契约**（10 列表 + 5 条硬要求），原 6–9 顺延 7–10；第 10 节开工必读按后端/前端分开写；「后端架构师」→「后端开发」（仅角色显示名，bot 名 `dev-backend` 不动）。背景：改前 `04` 里「前端」只出现 4 次且全是角色名与枚举，`组件/路由/状态管理/接口契约` 命中 0——名义覆盖前后端、实质只覆盖后端 |
 | v1.3.8 | **第一批 BLOCKER 修复：把"纸面权限"换成"可核对 + 可拒绝"**（第三方独立评审 D-01 / F-02 / E-01 / A-04 / C-01）。新增机制卡 `specs/00-dispatch-identity.md`（单一来源），先摆实测事实：`worker-start` 18 个参数**无任何权限参数**、`bot.json` **无工具白名单** ⇒「05 只读 / 06 可写」在平台侧没有强制拦截，任何"已隔离"都是假话。三个真实抓手：① **权限询问 deny**——01–05 触发任何写类询问一律 `deny`，06 超出审批清单授权范围的路径/分支/环境也一律 `deny`，`approve` 只在本次已授权时用并留痕；② **四元组核对**（F-02）——派工后 `dispatch-show` + `worker-show` 核对 `taskId` / `dispatchId` / `worktree` / spec md5，**所有命令（含 `worker-read`）统一带 `--environment local`**；③ **写前自检**（D-01）——06 进仓前断言 `rev-parse --show-toplevel` = `C:\wxdl\<repo>`、`--abbrev-ref HEAD` = 白名单分支、该仓在计划 §1 在册。E-01：05 补「只读自证」红线（三仓 `git status --short --untracked-files=all` 为空 + `guard_actions: deny=N approve=0`），并明确 marker 只能事后识别错派、不能证明写权限。A-04：新增**第 9.5 步「汇合双计划 + 出审批清单」**——两份计划都在、`blockers=0` 且 `can_start_dev=yes`、范围无冲突，产出 `RUN_DIR/05-approval-checklist.md`（`approval_id` + 两份计划 md5 + 合并写入授权表 + 用户授权原话）；第 10 步 `--deps` 同时挂两个施工任务，开工闸改认清单。C-01：指纹从「raw_text 前 60 字 + sha256 前 8 位」改为 **`requirement_digest`（规范化全文摘要）+ `requirement_revision`** 双字段校验；改口径必须 append 修订登记、revision +1、旧 GO 立即作废；HANDOFF 卡新增 `dispatch_id`，上游报告按卡上 `artifact` 定位。起因：某 Run 的 `00-requirement.md` 在 raw_text 之后堆了 7 个追加/勘误小节、最终基线在第 132 行，改口径对前 60 字毫无影响 |
 | v1.3.7 | **前端门禁补三条前置事实**（两仓实测）：① vite `prepareOutDir` 清空旧 `dist` 会被宿主 safe-delete 按批量阈值（50）拦截，报 `[safe-delete][SAFE_DELETE_BULK_CONFIRM_REQUIRED]`，**报错发生在 `N modules transformed` 之后、不是代码错误**；处置是旧 `dist` 改名 `dist.bak-<ts>`，不删、也不许关 `CODEBUDDY_SAFE_DELETE_ENABLED`（实测 `powerise-admin-web` 871 文件、`bestv-dragon-web` 268 文件必然撞）。② 两仓 `scripts.build` 含金量不同：`powerise-admin-web` 只有 `vite build`（**不含类型检查**，存量 68 处 `error TS`），`bestv-dragon-web` 是 `vue-tsc -b && vite build`；按各自脚本判门禁，额外跑 `type-check` 只作附加信息。③ 测试基线必须与本次**同开关状态**：`bestv-dragon-web` 在 `VITE_VS2_USE_MODEL_CATALOG=true` 下 4 failed、`false` 下 9 failed，状态不一致则「新增失败为 0」失去可比性。另：测试闸补「前端仓有 `test` 脚本（如 vitest）按同一两条判据走，基线落 `06-baseline-test-failures-frontend.md`」 |
 | v1.3.6 | **测试闸重新定义：只对本次改动负责，不为全仓存量买单**（用户定案：存量测试异常一律不修）。判据两条：① 覆盖本次改动的用例必须真跑且 `Failures = Errors = 0`（`Tests run: N`，N > 0）；② 若跑了更大范围，须与 `RUN_DIR/06-baseline-test-failures.md` 逐条对比，**出现基线之外的 `类名#方法名` 即判红**；基线必须在动手改之前跑、条目精确到 `类名#方法名`。**严禁**为让门禁变绿而删用例、注释断言、加 `@Disabled`、放宽断言或改别的模块测试。依据：`aigc-dc` 全模块实测 559 用例 / 9 failures / 26 errors，且 `aigc-system` 测试源码本身编译失败 ⇒「必须全绿」在真实仓永远不可达 |
