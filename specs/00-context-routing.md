@@ -218,7 +218,7 @@ v1.3.0 之前，技能定义和运行时产物混在同一个 `specs/` 目录（
 
 | 文件 | 改动 |
 |---|---|
-| `specs/00-dispatch-identity.md` | **新增**：派工身份与写权限核对的单一来源——平台实测事实（`worker-start` 无权限参数、`bot.json` 无工具白名单）+ 三个抓手（权限询问 deny / 四元组核对 / 写前路径自检）+ 报告必写的四行原文 |
+| `specs/00-dispatch-identity.md` | **新增**：派工身份与写权限核对的单一来源——平台实测事实（`worker-start` 无权限参数、`bot.json` 无工具白名单）+ 三个抓手（权限询问 deny / 四元组核对 / 写前路径自检）+ 报告必写的三行原文（v1.3.10 起由四行减为三行，删去取值恒定的 `isolation`） |
 | `SKILL.md` | 工位表加「读写」列并点明"不是权限是约定"；新增派工身份核对节；**新增第 9.5 步「汇合双计划 + 审批清单」**；第 10 步 `--deps` 挂两个施工任务、开工闸改认审批清单；第 0 步新增「需求口径变了怎么办」（修订登记 / revision+digest / 旧 GO 作废）；硬性约束补四条 |
 | `specs/00-run-dir.md` | §三 解析改为 `requirement_digest` + `requirement_revision` **双校验**，新增 digest 精确算法与修订登记规则、旧 `requirement_fingerprint` 兼容说明 |
 | `specs/00-handoff-template.md` | 卡字段换为 `requirement_digest` / `requirement_revision` / `dispatch_id`；新增旧卡兼容表与「按 artifact 配对，不按轮次猜」规则 |

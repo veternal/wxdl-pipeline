@@ -1,6 +1,6 @@
 # wxdl-pipeline
 
-文心雕龙研发流水线技能，用于 Orca。当前版本 **v1.3.9**。
+文心雕龙研发流水线技能，用于 Orca。当前版本 **v1.3.10**。
 
 > **需求由用户提供，技能不内置任何具体需求。** 每次启动先把用户给的需求原话写到本轮 `RUN_DIR/00-requirement.md`，worker 读它；换需求不用改 spec——**spec 里不含任何具体需求的数值、表名、类名、用例编号**（v1.3.1 起）。
 
@@ -39,7 +39,7 @@
 | `specs/00-run-dir.md` | 产物目录约定单一来源（v1.3.0 起）：定义/产物分离、`RUN_DIR` 结构、CURRENT + run.json 解析三步、写边界、历史相对引用声明 |
 | `specs/00-handoff-template.md` | HANDOFF 交接卡统一模板（单一来源）：六份报告末尾必附，字段 schema 在这里 |
 | `specs/00-context-routing.md` | 开工必读分流规则总说明（v1.2.0 起）：为什么分流/怎么分/每阶段读什么/产物落盘/省在哪/踩过的坑，共 11 节。执行口径以 SKILL.md + 各 spec 输入段 + 00-handoff-template.md 为准 |
-| `specs/00-dispatch-identity.md` | 派工身份与写入权限核对机制卡（v1.3.8 新增，单一来源）：平台无权限参数的实测事实 + 三个抓手（权限询问 deny / 四元组核对 / 写前路径自检）+ 报告必写的四行（`platform_permission_param` / `isolation` / `guard_actions` / `identity_check`） |
+| `specs/00-dispatch-identity.md` | 派工身份与写入权限核对机制卡（v1.3.8 新增，单一来源）：平台无权限参数的实测事实 + 三个抓手（权限询问 deny / 四元组核对 / 写前路径自检）+ 报告必写的三行（`platform_permission_param` / `guard_actions` / `identity_check`；v1.3.10 删去取值恒定的 `isolation`） |
 | `specs/01-requirement.md` | 需求验证 worker 的任务说明书（输入段未改，读全文；报告末尾附 HANDOFF 卡） |
 | `specs/02-review.md` | 需求评审 worker 的任务说明书 |
 | `specs/03-product-analysis.md` | 产品分析 worker 的任务说明书（GO 后派产品经理） |
@@ -73,6 +73,7 @@
 
 | 版本 | 改动 |
 |---|---|
+| v1.3.10 | **删掉取值恒定的 `isolation` 字段**：它的取值由工位表唯一决定（05/06 共用 `dev-backend` + 同一 folder，永远 `not-achieved`），恒定输出无判别力、只让报告多抄一行。报告必写项由四行减为三行，"读写未隔离"作为既定事实写进机制卡一次；防虚报仍靠禁止性条款。同步 `06` 完成判据、`SKILL.md`、`00-context-routing.md`、README 引用；顺手修正机制卡里"第二节"应为"第三节" |
 | v1.3.9 | **架构阶段改为"一份统一架构"，角色名纠正为「后端开发」**：`04` 开头声明架构只产一份（不是后端/前端各一份）；第 4 节补前端四层覆盖要求（路由 / 组件 / 状态 / 数据获取，各带 `file:line`）；**新增 §6 前后端接口契约**（10 列表 + 5 条硬要求），原 6–9 顺延 7–10；第 10 节开工必读按后端/前端分开写；「后端架构师」→「后端开发」（仅角色显示名，bot 名 `dev-backend` 不动）。背景：改前 `04` 里「前端」只出现 4 次且全是角色名与枚举，`组件/路由/状态管理/接口契约` 命中 0——名义覆盖前后端、实质只覆盖后端 |
 | v1.3.8 | **第一批 BLOCKER 修复：把"纸面权限"换成"可核对 + 可拒绝"**（第三方独立评审 D-01 / F-02 / E-01 / A-04 / C-01）。新增机制卡 `specs/00-dispatch-identity.md`（单一来源），先摆实测事实：`worker-start` 18 个参数**无任何权限参数**、`bot.json` **无工具白名单** ⇒「05 只读 / 06 可写」在平台侧没有强制拦截，任何"已隔离"都是假话。三个真实抓手：① **权限询问 deny**——01–05 触发任何写类询问一律 `deny`，06 超出审批清单授权范围的路径/分支/环境也一律 `deny`，`approve` 只在本次已授权时用并留痕；② **四元组核对**（F-02）——派工后 `dispatch-show` + `worker-show` 核对 `taskId` / `dispatchId` / `worktree` / spec md5，**所有命令（含 `worker-read`）统一带 `--environment local`**；③ **写前自检**（D-01）——06 进仓前断言 `rev-parse --show-toplevel` = `C:\wxdl\<repo>`、`--abbrev-ref HEAD` = 白名单分支、该仓在计划 §1 在册。E-01：05 补「只读自证」红线（三仓 `git status --short --untracked-files=all` 为空 + `guard_actions: deny=N approve=0`），并明确 marker 只能事后识别错派、不能证明写权限。A-04：新增**第 9.5 步「汇合双计划 + 出审批清单」**——两份计划都在、`blockers=0` 且 `can_start_dev=yes`、范围无冲突，产出 `RUN_DIR/05-approval-checklist.md`（`approval_id` + 两份计划 md5 + 合并写入授权表 + 用户授权原话）；第 10 步 `--deps` 同时挂两个施工任务，开工闸改认清单。C-01：指纹从「raw_text 前 60 字 + sha256 前 8 位」改为 **`requirement_digest`（规范化全文摘要）+ `requirement_revision`** 双字段校验；改口径必须 append 修订登记、revision +1、旧 GO 立即作废；HANDOFF 卡新增 `dispatch_id`，上游报告按卡上 `artifact` 定位。起因：某 Run 的 `00-requirement.md` 在 raw_text 之后堆了 7 个追加/勘误小节、最终基线在第 132 行，改口径对前 60 字毫无影响 |
 | v1.3.7 | **前端门禁补三条前置事实**（两仓实测）：① vite `prepareOutDir` 清空旧 `dist` 会被宿主 safe-delete 按批量阈值（50）拦截，报 `[safe-delete][SAFE_DELETE_BULK_CONFIRM_REQUIRED]`，**报错发生在 `N modules transformed` 之后、不是代码错误**；处置是旧 `dist` 改名 `dist.bak-<ts>`，不删、也不许关 `CODEBUDDY_SAFE_DELETE_ENABLED`（实测 `powerise-admin-web` 871 文件、`bestv-dragon-web` 268 文件必然撞）。② 两仓 `scripts.build` 含金量不同：`powerise-admin-web` 只有 `vite build`（**不含类型检查**，存量 68 处 `error TS`），`bestv-dragon-web` 是 `vue-tsc -b && vite build`；按各自脚本判门禁，额外跑 `type-check` 只作附加信息。③ 测试基线必须与本次**同开关状态**：`bestv-dragon-web` 在 `VITE_VS2_USE_MODEL_CATALOG=true` 下 4 failed、`false` 下 9 failed，状态不一致则「新增失败为 0」失去可比性。另：测试闸补「前端仓有 `test` 脚本（如 vitest）按同一两条判据走，基线落 `06-baseline-test-failures-frontend.md`」 |

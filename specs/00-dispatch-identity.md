@@ -17,7 +17,7 @@
 
 - 「第 1–9 步只读、第 10 步按白名单可写」在 **Orca 平台侧没有强制拦截**，它只是 spec 的一句约定加 bot `SOUL.md` 的一句叮嘱。
 - 因此「05 与 06 共用同一个 bot、同一个 folder」这件事，**从平台角度完全无法区分**：同一个身份、同一个工作区，差别只在派给它的 spec 文本。
-- **任何报告里写"已隔离""权限已收紧""只读已验证"都是假话。** 能写的只有第二节那四行原文。
+- **任何报告里写"已隔离""权限已收紧""只读已验证"都是假话。** 能写的只有第三节那三行原文。
 
 ⇒ 既然拦不住，就必须把"靠自觉"换成"可核对 + 可拒绝"，见第二节三个抓手。
 
@@ -90,20 +90,21 @@ git rev-parse --abbrev-ref HEAD # 必须 = 06 §二 白名单里该仓的分支
 
 ---
 
-## 三、报告里必须写这四行（防"纸面合规"）
+## 三、报告里必须写这三行（防"纸面合规"）
 
 **禁止**写：已隔离 / 权限已收细 / 只读已验证 / 已限制写权限。
 
-**必须**原样写这四行（键名固定，便于机读）：
+**必须**原样写这三行（键名固定，便于机读）：
 
 ```text
 platform_permission_param: none            # worker-start 实测无权限参数（日期 <YYYY-MM-DD>）
-isolation: <achieved | not-achieved: 读写共用 bot=<bot> folder=<folder>>
 guard_actions: deny=<n> approve=<n>        # 逐条理由见报告附录
 identity_check: task=<taskId> dispatch=<dispatchId> worktree=<folder:...> spec_md5=<前8位>
 ```
 
-`isolation: achieved` 只在**读写用不同 bot 且不同 folder** 时才允许写；当前 05/06 共用 `dev-backend` + `folder:a89dd90b-…`，所以现阶段只能是 `not-achieved`，并在同一行点明共用的是哪个 bot / folder。
+**为什么不再要求写 `isolation`（v1.3.10 删除）**：它的取值由工位表唯一决定 —— 05 / 06 共用 `dev-backend` + `folder:a89dd90b-…`，永远只能写 `not-achieved`，连点明的 bot / folder 都是恒定值。恒定输出没有判别力，只让每份报告多抄一行。**"读写未隔离"是既定事实，在本节写一次，不在每份报告里重复**：`worker-start` 无权限参数、`bot.json` 无工具白名单，05 与 06 在平台侧完全等价。若哪天真的给第 10 步建了独立写 bot + 独立 folder，先改本节事实，再恢复该字段。
+
+真正的防虚报靠上面那条**禁止性条款**：不许写"已隔离 / 权限已收紧"，而不是靠 worker 自觉填一个恒定值。
 
 ---
 
