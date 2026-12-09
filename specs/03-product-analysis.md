@@ -2,23 +2,27 @@
 
 先读 `C:\Users\cheng.qun\.agents\skills\dev-team\agents\product-manager.md` 进入角色（尤其 Critical Rules 里的"先问为什么、显式写取舍、每个范围项要有成功指标、明确说出不做什么"），再开工。
 
-## 第一步：读四份输入（全部必读，缺一不可）
+## 第一步：读输入（结论继承类，用交接卡）
 
-1. **本次需求原话**：`C:/Users/cheng.qun/.agents/skills/wxdl-pipeline/specs/00-requirement.md` 的 `raw_text`，逐字不改，是这一轮唯一基准。文件不存在或 raw_text 为空 → 停下来报告，不要开工。
-2. **S0 访谈记录**：`C:/Users/cheng.qun/.agents/skills/wxdl-pipeline/specs/00-interview.md`。🔴 答案、🟡 默认值、`[假设]` 与 `impact_if_wrong` 全部作为既定输入，不重复问用户、不擅自推翻。
-3. **需求验证报告**：上一阶段产物（优先读 Orca 传入的依赖输入；若读本地文件，取 `specs/01-verification-report*.md` 中最新一轮，即轮次号最大的那份）。
-4. **需求评审报告**：上一阶段产物（优先读 Orca 传入的依赖输入；若读本地文件，取 `specs/02-review-report*.md` 中最新一轮）。**只处理评审结论为 GO 的那一份**；若读到的是 NO-GO，立即停下并报告"需求未放行，产品分析不得开工"。
+本阶段是**结论继承型**，不重读上游报告全文。按下面顺序：
+
+1. **本次需求原话（全文，必读）**：`C:/Users/cheng.qun/.agents/skills/wxdl-pipeline/specs/00-requirement.md` 的 `raw_text`，逐字不改，是这一轮唯一基准。文件不存在或 raw_text 为空 → 停下来报告，不要开工。
+2. **S0 访谈记录（全文，必读）**：`C:/Users/cheng.qun/.agents/skills/wxdl-pipeline/specs/00-interview.md`。🔴 答案、🟡 默认值、`[假设]` 与 `impact_if_wrong` 全部作为既定输入，不重复问用户、不擅自推翻。
+3. **需求验证报告的 HANDOFF 卡**：上一阶段产物末尾的 `## HANDOFF` 块（优先读 Orca 传入的依赖输入；本地兜底取 `specs/01-verification-report*.md` 中轮次最大的那份的卡）。卡里给的是现状取证、候选方案、影响面结论。
+4. **需求评审报告的 HANDOFF 卡**：上一阶段产物末尾的 `## HANDOFF` 块（本地兜底取 `specs/02-review-report*.md` 轮次最大那份）。**只处理卡上 `verdict=GO` 的那一轮**；读到 NO-GO，立即停下并报告"需求未放行，产品分析不得开工"。
+5. **HANDOFF 的指纹校验**：两张卡的 `requirement_fingerprint` 必须与 `00-requirement.md` 的 raw_text 一致；不一致说明串了需求，停手回报，不拿旧卡办新事。
+
+**按需回原文（JIT）**：卡上标 `[需原文]` 的字段、需要引用原文片段、或卡与库/代码实测冲突时，才回读对应报告原文相应小节；不要通读 500 行报告。上游报告若没有 HANDOFF 块（存量旧报告），改读该报告的结论段 + "给下游的开工必读小节"，不强制回头补卡。
 
 四份输入有任何一份缺失，就在报告里写清"缺少哪份"，不要凭空补。
 
 ## 开工前必读（既定上下文，不重复问用户）
 
-与前两个阶段一致，按此顺序读：
+**本阶段起不再通读约定原文**，只读提炼件：
 
-1. 工作区总纲 `C:\wxdl\AGENT.MD`（**单数、大写扩展名，不是 AGENTS.md**）——含七仓角色/边界、prod/test/dev 环境、决策项判别铁律、只认 `C:\wxdl\` 副本、跨仓运行时字符串边界。
-2. 三个仓库根的 `AGENTS.md`（`C:\wxdl\bestv-dragon-web`、`C:\wxdl\powerise-admin-web`、`C:\wxdl\aigc-powerise-api`）。
-3. 工作区决策日志 `C:\wxdl\DECISIONS.md`——用本次需求关键词检索相关条目，精读原文与落地状态；已有决策直接继承，不当开放问题重复问。
-4. 数据库优先查 Orca 已配 MCP（`mysql-dev-copy` / `mysql-stage-rds`），有就查真实数据；没有就退回代码 DDL/migration 并标 `[未验证]`，不要编造连接串。
+1. `specs/00-conventions.md`（L0 常驻约定卡，16 条，每条带 `source:file:line`）——覆盖工作区总纲 `AGENT.MD`、三个仓库 `AGENTS.md` 的硬约定；需要原文片段时按 `source` 定点回查。
+2. `specs/00-decisions-hits.md`（DECISIONS 命中卡）——第 0 步已一次性检索并落盘，这里只读命中条目，不再全文检索 1889 行的 `DECISIONS.md`；卡上 `requirement_fingerprint` 必须对得上。
+3. 数据库优先查 Orca 已配 MCP（`mysql-dev-copy` / `mysql-stage-rds`），有就查真实数据；没有就退回代码 DDL/migration 并标 `[未验证]`，不要编造连接串。
 
 ## 你要产出的东西（产品边界，不是技术方案）
 
@@ -89,3 +93,5 @@
 ## 交付物
 
 一份**产品分析报告**，含上面 1–8 全部内容，落款写明基于哪一轮验证报告与哪一轮评审报告（文件名 + 轮次）。
+
+**报告末尾必须附 `## HANDOFF` 块**，格式照抄 `specs/00-handoff-template.md`（单一来源，不另定义 schema）；`verdict` 填 READY / 未就绪，`pitfalls` 把"给架构师的开工必读小节"的 3–5 条浓缩成恰好 3 个坑，`downstream_must_read` 指回产品目标/非目标/验收标准在哪几节。架构师只读这张卡，卡要能独立表达产品边界。

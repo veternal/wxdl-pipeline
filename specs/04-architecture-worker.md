@@ -4,27 +4,29 @@
 
 先读 `C:\Users\cheng.qun\.agents\skills\dev-team\agents\software-architect.md` 进入角色（尤其 Critical Rules：每个抽象都要证明复杂度值得、写 trade-off 不写"最佳实践"、领域先行技术靠后、优先可逆决策、ADR 记原因不只是结果），再开工。涉及后端落库/接口设计时参考 `C:\Users\cheng.qun\.agents\skills\dev-team\agents\backend-architect.md`。
 
-## 第一步：读五份输入（全部必读，缺一不可）
+## 第一步：读输入（结论继承类，用交接卡）
 
-1. **本次需求原话**：`C:/Users/cheng.qun/.agents/skills/wxdl-pipeline/specs/00-requirement.md` 的 `raw_text`，逐字不改，是这一轮唯一基准。文件不存在或 raw_text 为空 → 停下来报告，不要开工。
-2. **S0 访谈记录**：`C:/Users/cheng.qun/.agents/skills/wxdl-pipeline/specs/00-interview.md`。🔴 答案、🟡 默认值、`[假设]` 与 `impact_if_wrong` 作为既定输入。
-3. **需求验证报告**：取 `specs/01-verification-report*.md` 中最新一轮（轮次号最大的那份），拿到现状取证、候选方案、影响面。
-4. **需求评审报告**：取 `specs/02-review-report*.md` 中最新一轮。**只处理结论为 GO 的那一份**；读到 NO-GO 就停下并报告"需求未放行，架构设计不得开工"。
-5. **产品分析报告**：上一阶段产物（优先读 Orca 传入的依赖输入）。**只有结尾结论是"产品边界已就绪，可以进入架构设计"才继续**；否则停下报告缺什么。产品目标、非目标、验收标准、成功指标、取舍清单全部继承，不重新定义产品范围。
+本阶段是**结论继承型**，不重读上游报告全文。按下面顺序：
 
-任一份缺失，就在报告里写清"缺少哪份"，不要凭空补。
+1. **本次需求原话（全文，必读）**：`C:/Users/cheng.qun/.agents/skills/wxdl-pipeline/specs/00-requirement.md` 的 `raw_text`，逐字不改，是这一轮唯一基准。文件不存在或 raw_text 为空 → 停下来报告，不要开工。
+2. **S0 访谈记录（全文，必读）**：`C:/Users/cheng.qun/.agents/skills/wxdl-pipeline/specs/00-interview.md`。🔴 答案、🟡 默认值、`[假设]` 与 `impact_if_wrong` 作为既定输入。
+3. **需求验证报告的 HANDOFF 卡**：`specs/01-verification-report*.md` 中轮次最大的那份末尾的 `## HANDOFF` 块，拿现状取证、候选方案、影响面结论。
+4. **需求评审报告的 HANDOFF 卡**：`specs/02-review-report*.md` 中轮次最大的那份末尾的卡。**只处理卡上 `verdict=GO` 的那一轮**；读到 NO-GO 就停下并报告"需求未放行，架构设计不得开工"。
+5. **产品分析报告的 HANDOFF 卡**：上一阶段产物末尾的卡（优先读 Orca 传入的依赖输入）。**只有卡上 `verdict=READY` 且原报告结尾是"产品边界已就绪，可以进入架构设计"才继续**；否则停下报告缺什么。产品目标、非目标、验收标准、成功指标、取舍清单全部继承，不重新定义产品范围。
+6. **指纹校验**：三张卡的 `requirement_fingerprint` 必须与 `00-requirement.md` 一致；不一致说明串需求，停手回报。
+
+**按需回原文（JIT）**：卡上标 `[需原文]` 的字段、需要引用原文片段、或卡与库/代码实测冲突时，才回读对应报告原文相应小节。上游报告若没有 HANDOFF 块（存量旧报告），改读结论段 + "给下游的开工必读小节"，不强制补卡。任一份输入缺失，写清"缺少哪份"，不要凭空补。
 
 > 注意：`specs/04-architecture-design.md` 是历史需求的架构设计报告，不是本轮输入。除非本次需求就是那个历史需求且用户明确要求沿用，否则不要拿它当基准。
 
 ## 开工前必读（既定上下文，不重复问用户）
 
-与前几阶段一致，按此顺序读：
+**本阶段起不再通读约定原文**，只读提炼件：
 
-1. 工作区总纲 `C:\wxdl\AGENT.MD`（**单数、大写扩展名，不是 AGENTS.md**）——七仓角色/边界、prod/test/dev 环境、决策项判别铁律、只认 `C:\wxdl\` 副本、跨仓运行时字符串边界。
-2. 三个仓库根的 `AGENTS.md`（`C:\wxdl\bestv-dragon-web`、`C:\wxdl\powerise-admin-web`、`C:\wxdl\aigc-powerise-api`）。
-3. 工作区决策日志 `C:\wxdl\DECISIONS.md`——用本次需求关键词检索相关条目，已有技术决策直接继承；冲突显式列出，不要静默推翻。
-4. GitNexus：先读 `gitnexus://repo/{name}/context` 查新鲜度（stale 就提示用户重跑，不自跑不下载）；**本版索引无 FTS，BM25 关键词检索不可用**，定位靠 `clusters`/`query`/`cypher`/`impact`。用 `impact`（depth 1/2/3 + confidence）给影响面，标 `file:line`。**跨仓是运行时字符串，GitNexus 图里没有边**——必须读 `vite.config.ts` / `application*.yml` / `DcProperties` 等配置手工核实，不要只看图谱。
-5. 数据库优先查 Orca 已配 MCP（`mysql-dev-copy` / `mysql-stage-rds`），有就查真实表结构与数据；没有就退回代码 DDL/migration 并标 `[未验证]`，不要编造连接串。**以库实测为准**：历史出现过验证取数后数据漂移的情况，动手前复核当前值。
+1. `specs/00-conventions.md`（L0 常驻约定卡）——覆盖工作区总纲 `AGENT.MD`、三个仓库 `AGENTS.md` 的硬约定，每条带 `source:file:line`；需要原文片段时定点回查。
+2. `specs/00-decisions-hits.md`（DECISIONS 命中卡）——已有技术决策直接继承，冲突显式列出；不再全文检索 `DECISIONS.md`，指纹必须对得上。
+3. GitNexus（**取证核心，不能省**）：先读 `gitnexus://repo/{name}/context` 查新鲜度（stale 就提示用户重跑，不自跑不下载）；**本版索引无 FTS，BM25 关键词检索不可用**，定位靠 `clusters`/`query`/`cypher`/`impact`。用 `impact`（depth 1/2/3 + confidence）给影响面，标 `file:line`。**跨仓是运行时字符串，GitNexus 图里没有边**——必须读 `vite.config.ts` / `application*.yml` / `DcProperties` 等配置手工核实，不要只看图谱。
+4. 数据库优先查 Orca 已配 MCP（`mysql-dev-copy` / `mysql-stage-rds`），有就查真实表结构与数据；没有就退回代码 DDL/migration 并标 `[未验证]`，不要编造连接串。**以库实测为准**：历史出现过验证取数后数据漂移的情况，动手前复核当前值。
 
 ## 两份文档的分工（先看清再动手）
 
@@ -190,3 +192,11 @@ ADR 至少覆盖：模块边界、跨仓交互方式、数据模型/表变更策
 - [ ] ...
 
 **完成判据**：精简版里任意一条动作，下游开发今天照着做就能开始，不需要再回来问架构师"这一步到底怎么做"。如果精简版还留着一段"正确但照着做不了"的话，删掉它再交付。
+
+### 6. HANDOFF 交接卡
+
+**完整架构文档末尾必须附 `## HANDOFF` 块**，格式照抄 `specs/00-handoff-template.md`（单一来源，不另定义 schema）。精简版不重复附卡，只从完整版的卡继承坑位。
+
+- `verdict` 填"架构方案已就绪 / 未就绪"；`pitfalls` 就是精简版 §4 的 3 个坑，source 标清来自完整版 §几 / 决策日志 / GitNexus / 库实测。
+- `downstream_must_read` 是本次新增的关键字段：列 3–5 条给施工计划看的回查导航（如"完整版 §6 ADR-004 发布顺序"、"§7 影响面清单 model 34 例外行"），下游默认不读 837 行完整版，只按这张卡定点回查。
+- `inherited_constraints` 带 ADR 编号，施工计划的每条改动要能追到这里。

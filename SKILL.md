@@ -1,7 +1,7 @@
 ---
 name: wxdl-pipeline
-description: 文心雕龙研发流水线技能（用户提供需求→S0 分层访谈→需求验证→需求评审→NO-GO 打回重做→再评审，最多 3 轮→GO 后产品分析→架构设计→开发施工计划→用户确认图纸后实施落地）。当用户说"跑文心雕龙流水线 / 启动 wxdl 流水线 / 验证这个需求 / 走一遍需求验证 / 进入开发 / 开始实施"时触发。需求一律由用户现场提供、不内置；开工前第一时间读工作区总纲 C:\wxdl\AGENT.MD（注意是单数 AGENT.MD，不是 AGENTS.md）再读三个仓库的 AGENTS.md 与工作区 DECISIONS.md、参考 gitnexus 分析结果、查数据库先确认 MCP 是否已配置；再用 requirements-design 的 S0 分层访谈（15 问上限）跟用户把需求问清楚，用 Orca orchestration 命令建任务、派 worker 查库查代码验证需求能不能成立，评审不通过就把意见发回需求分析师重做，GO 后依次派产品经理做产品分析、架构师做架构设计、后端架构师与前端开发并行出开发施工计划；用户确认施工计划后，第 10 步按白名单派实施 worker 真写代码，走编译/测试/提交门禁、记回滚点。第 1–9 步只读；第 10 步按白名单可写，环境分级：DEV 可写可回退、STAGE 先问用户授权再写/回退、PROD 禁止一切写操作；不 commit、不 push、不碰 prod。
-version: 1.1.1
+description: 文心雕龙研发流水线技能（用户提供需求→S0 分层访谈→需求验证→需求评审→NO-GO 打回重做→再评审，最多 3 轮→GO 后产品分析→架构设计→开发施工计划→用户确认图纸后实施落地）。当用户说"跑文心雕龙流水线 / 启动 wxdl 流水线 / 验证这个需求 / 走一遍需求验证 / 进入开发 / 开始实施"时触发。需求一律由用户现场提供、不内置；开工必读改为**三层按需加载**：第 0/1/2 阶段（访谈/验证/评审，证据链不可压缩）第一时间读工作区总纲 C:\wxdl\AGENT.MD（单数 AGENT.MD，不是 AGENTS.md）再读三个仓库 AGENTS.md 与 DECISIONS.md、参考 gitnexus、查数据库先确认 MCP；第 3–6 阶段（产品/架构/施工/实施，结论继承）只读 L0 约定卡 specs/00-conventions.md + DECISIONS 命中卡 specs/00-decisions-hits.md + 上游报告末尾的 HANDOFF 卡，按需回原文；所有阶段 GitNexus 实测/库实测/目标文件行号核对不省。再用 requirements-design 的 S0 分层访谈（15 问上限）跟用户把需求问清楚，用 Orca orchestration 命令建任务、派 worker 查库查代码验证需求能不能成立，评审不通过就把意见发回需求分析师重做，GO 后依次派产品经理做产品分析、架构师做架构设计、后端架构师与前端开发并行出开发施工计划；用户确认施工计划后，第 10 步按白名单派实施 worker 真写代码，走编译/测试/提交门禁、记回滚点。第 1–9 步只读；第 10 步按白名单可写，环境分级：DEV 可写可回退、STAGE 先问用户授权再写/回退、PROD 禁止一切写操作；不 commit、不 push、不碰 prod。
+version: 1.2.0
 ---
 
 # wxdl-pipeline — 文心雕龙需求验证闭环
@@ -48,47 +48,43 @@ version: 1.1.1
 
 禁止从 master / origin/master 派生。已有一次取证因派到 master 的旧布局导致 0 命中。
 
-## 开工前必读（第 0 步访谈之前，第一时间做）
+## 开工前必读（分层按需加载，v1.2.0）
 
-**每次启动流水线，先做完下面三件事再访谈、再建 Run。** 这些是既定上下文，不是可选项。
+**按信息类型分流，不是所有阶段都读全套。** 实测每个 worker 全量读约 4800 行 / 660KB（7 份报告 ~2400 行 + AGENT.MD 223 行 + 三仓 AGENTS.md 261 行 + DECISIONS.md 1889 行），重复读是主要浪费。分流原则：
 
-### 1. 项目约定与决策日志（有就第一时间读完）
+| 信息类型 | 读法 | 适用阶段 |
+|---|---|---|
+| **证据链类**（逐条核对、独立判断真伪） | **全文读** | 第 0/1/2 阶段：访谈、需求验证、需求评审 |
+| **结论继承类**（只要边界、约束、定案） | **HANDOFF 卡** | 第 3/4 阶段：产品分析、架构设计 |
+| **行动清单类**（照着一条条做） | **行动版全文 + 上游卡** | 第 5/6 阶段：施工计划、实施 |
 
-**读取顺序有讲究：先工作区总纲，再子仓约定，最后决策日志。**
+### L0 — 常驻约定卡（第 3–6 阶段读这份，不读原文）
 
-| 顺序 | 文件 | 位置 | 说明 |
-|---|---|---|---|
-| ① 最先 | `AGENT.MD` | 工作区根：`C:\wxdl\AGENT.MD` | **注意是单数 `AGENT.MD`、大写扩展名，不是 `AGENTS.md`**。七仓工作区总览入口，文件开头明确要求"回答本工作区任何问题之前，先读完本文件"。含七仓角色/边界/调用矩阵、prod/test/dev 环境与数据库清单、工作方式约定（preflight-selfcheck 自检闸门、决策项判别铁律、默认不产出文档、聊天汇报 2–4 句）。**这是最高优先级的既定上下文，先读它再读任何子仓文件** |
-| ② 然后 | `AGENTS.md` | 三个仓库根：`C:\wxdl\bestv-dragon-web\AGENTS.md`、`C:\wxdl\powerise-admin-web\AGENTS.md`、`C:\wxdl\aigc-powerise-api\AGENTS.md` | 项目级行为约定、边界、验证偏好，三个都读。总纲 §5 还列了其余四仓的入口文件，本次需求若涉及再按需读 |
-| ③ 最后 | `DECISIONS.md` | 工作区根：`C:\wxdl\DECISIONS.md`（**不在仓库根，在父目录**） | 跨项目决策日志，1889 行。用**本次需求关键词**全文检索相关条目（关键词从 `00-requirement.md` 提取，不要套用固定关键词），把相关决策的原文和落地状态纳入访谈输入与验证依据；不要通读完才动手，先定位再精读 |
+`specs/00-conventions.md`：从 `C:\wxdl\AGENT.MD` + 三个仓库 `AGENTS.md` 提炼的 16 条硬约定，每条带 `source:file:line`。**提炼件，冲突以原文为准**。原文要点备查：
 
-从 `AGENT.MD` 带出来的几条硬约定（本流水线必须遵守，不要跟它打架）：
+- `AGENT.MD`（单数大写）是七仓工作区总入口，开头要求回答任何问题前先读完；第 0/1/2 阶段仍读它全文。
+- 只认 `C:\wxdl\` 副本，`C:\vueprojects\bestv-dragon-web` / `C:\workspace\dms-media-gen` 是陈旧副本。
+- 决策项判别铁律、preflight-selfcheck 闸门、跨仓运行时字符串（GitNexus 图里没边）都在卡里有条目。
+- 读到的决策与本次需求冲突 → 访谈里作 ⚪ 已知项列出出处；直接矛盾 → 🔴 阻塞问题抛用户裁决。
 
-- **只认 `C:\wxdl\` 下的仓库副本**：`C:\vueprojects\bestv-dragon-web`、`C:\workspace\dms-media-gen` 是陈旧副本，不要在那里取证或建索引。
-- **决策项判别铁律**：向用户抛决策前先自问"答案会不会改变下一步开发动作"——现状值在库/配置里的是**重放项**（照抄现状，不当决策问）；配置正确性归上线后运营；迁移类默认行为保持重放。访谈分档时按这条过滤 🔴 问题，别把重放项包装成决策项问用户。
-- **准备让用户决定任何事之前先过 `preflight-selfcheck`**：与 S0 访谈是叠加关系，不是二选一。
-- **跨仓是运行时字符串、GitNexus 图里没有边**：跨仓调用必须读 `vite.config.ts` / `application*.yml` / `DcProperties` 等配置，不能只看图谱。
+### L0 — DECISIONS 命中卡（一次检索，全链路复用）
 
-读到的决策若与本次需求冲突（例如某条决策已经定了某种口径），在访谈里作为 ⚪ 已知项列出出处，不要重复问用户；若与需求直接矛盾，作为 🔴 阻塞问题抛给用户裁决。
+`specs/00-decisions-hits.md`：第 0 步用本次需求关键词一次性全文检索 `C:\wxdl\DECISIONS.md`（1889 行，在父目录不在仓库根），把命中条目 + 落地状态 + 行号落盘。第 1–6 阶段**只读这张卡，不重复检索原文**；卡上 `requirement_fingerprint` 对不上就停手回报。关键词从 `00-requirement.md` 的 raw_text 提取，不套固定词表。
 
-### 2. GitNexus 分析结果（有就第一时间参考）
+### L1 — HANDOFF 交接卡（每份报告末尾都附）
 
-三个仓库都已有 `.gitnexus/` 分析结果（实测确认），Orca 也已配 `gitnexus` MCP。开工时把 GitNexus 当**现状与影响面的第一手来源**：
+`specs/00-handoff-template.md` 是统一模板（单一来源）：`artifact / stage / round / verdict / requirement_fingerprint / inherited_constraints / open_questions / pitfalls / downstream_must_read / derived_from`。
 
-- 报告基线按 `AGENT.MD` 的约定读：结构/拓扑/调用矩阵看 `C:\wxdl\history\gitnexus-code-analysis-20261128.md`（v4）+ 最新增量 `-20261129.md`；**规模、路由数、行数以 `AGENT.MD` §1/§4 的 2026-12-07 索引口径为准**，不要引用旧数字。
-- 先读 `gitnexus://repo/{name}/context` 查索引新鲜度；若提示 stale，告诉用户重跑 `npx gitnexus analyze`，**技能不自跑、不下载**。
-- ⚠️ **本版七仓索引不含 FTS**（2026-12-07 带 `--skip-fts` 构建）：`meta.json.ftsProfile` 虽然写着 `full`，但 `capabilities.fts.status = "unavailable"`，**关键词/BM25 搜索不可用**。判断 FTS 要看 `capabilities.fts` 或实跑一次关键词查询，不要只看 `ftsProfile`。因此定位现状靠 `clusters` / `query` / `cypher` / `impact`，不要指望关键词检索；需要恢复 FTS 得换支持 ladybug ≥ 0.19 的版本重建索引，本技能不自行动手。
-- 用它回答三个问题：能力现在在哪实现（`clusters` + `query`）、改了会影响谁（`impact`，depth 1/2/3 + confidence）、流程边界（`processes`）。结果写进验证报告的「现状」和「影响面」，并标 `file:line` 出处。
-- `impact` 只算单仓影响面，跨仓消费者（web/admin 前端）不在计数内，跨仓改动要手工评估另一端。
-- GitNexus 结论与代码/库实测冲突时，按「开发库实测 > 代码推断 > 用户陈述 > AI 假设」仲裁，冲突本身要登记。
+- 六份报告（01 验证 / 02 评审 / 03 产品 / 04 架构 / 05 施工计划 / 06 实施）末尾**都必须附 `## HANDOFF` 块**；02 评审会把缺卡列为 medium、指纹对不上列为 high。
+- 卡是**下游索引 + 结论载体**，不是替代报告：01/02 的下游（评审）仍读报告全文；03–06 的下游默认只读卡。
+- `downstream_must_read` 是"卡不够用时回原文哪里找"的导航（3–5 条，带文件名 + 小节名），解决"837 行架构完整版要不要全读"的问题——默认不读，按导航定点回查。
+- **存量旧报告没有卡**：下游改读结论段 + "给下游的开工必读小节"，不强制回头补卡。
 
-### 3. 数据库信息：先查 MCP 有没有配，再谈怎么连
+### L2 — 取证核心（所有阶段都不省）
 
-**数据库优先排查工具侧是否已经配置了相关 MCP**，不要一上来就问连接串或写死地址：
-
-- 查 Orca 当前 MCP（`%APPDATA%\orca\mcp-servers\.orca\bot-tools.json`）。实测已配：`mysql-dev-copy`（DEV 库 `aigc_powerise_copy` @ 10.212.1.28:33061）、`mysql-stage-rds`（STAGE 库，只读）、`gitnexus`。
-- 有配 MCP → 直接用它查真实数据，实测优先于看代码 DDL/migration。
-- 没有相关 MCP → 退回只看代码 DDL / migration，并明确标 `[未验证]`；不要编造库地址和连接串。
+- **GitNexus**：把 `gitnexus://repo/{name}/context` 当现状与影响面第一手来源。结构/拓扑/调用矩阵看 `C:\wxdl\history\gitnexus-code-analysis-20261128.md`（v4）+ 增量 `-20261129.md`；规模/路由/行数以 `AGENT.MD` §1/§4 的 2026-12-07 口径为准。stale 就提示用户重跑，技能不自跑不下载。**本版索引不含 FTS**（`capabilities.fts.status=unavailable`，`ftsProfile=full` 是假象），定位靠 `clusters`/`query`/`cypher`/`impact`。`impact` 只算单仓，跨仓消费者手工评估。与库/代码冲突时按「库实测 > 代码 > 陈述 > 假设」仲裁并登记。
+- **数据库**：先查 Orca MCP（`%APPDATA%\orca\mcp-servers\.orca\bot-tools.json`）。实测已配 `mysql-dev-copy`（DEV 库 `aigc_powerise_copy`）、`mysql-stage-rds`（STAGE 只读）、`gitnexus`。有 MCP 就用它查真实数据；没有就退回代码 DDL/migration 并标 `[未验证]`，不编造连接串。
+- **代码行号**：写改动清单/实施时 `file:line` 必须来自实际读过的 `C:\wxdl\` 目标文件，不凭报告转述；但只读本次要改的文件，不全仓扫描。
 
 ## 角色与工作区（派工用）
 
@@ -322,7 +318,8 @@ orca orchestration worker-start --environment local --task <实施后端> \
 ## 硬性约束
 
 - **需求必须来自用户本次提供**：没有 `00-requirement.md`（需求原话）就不建 Run。绝不用技能里的历史案例、旧需求或自己脑补的需求替代；换需求只重写 `00-requirement.md` 并重建任务，不改 spec。
-- **开工前三件事必做**：**先读工作区总纲 `C:\wxdl\AGENT.MD`（单数、大写）**，再读三个仓库 `AGENTS.md` / 工作区 `DECISIONS.md`，参考 GitNexus，确认数据库 MCP 是否已配，做完才进第 0 步访谈。这些是既定上下文，不要靠临场发挥或重复问用户。
+- **开工必读按阶段分流**：第 0/1/2 阶段（访谈/验证/评审）读 `AGENT.MD`（单数大写）+ 三仓 `AGENTS.md` + `DECISIONS.md` 原文 + GitNexus + 确认数据库 MCP，证据链不压缩；第 3–6 阶段只读 L0 约定卡 `specs/00-conventions.md` + DECISIONS 命中卡 `specs/00-decisions-hits.md` + 上游 HANDOFF 卡，按需回原文。GitNexus 实测 / 库实测 / 目标文件行号核对**所有阶段都不省**。
+- **HANDOFF 卡必须随报告产出**：六份报告末尾都附 `## HANDOFF` 块（模板 `specs/00-handoff-template.md`），`requirement_fingerprint` 与本轮需求一致；下游默认只读卡，卡不合格等于下游断粮。
 - **S0 访谈不可跳过**：没有访谈记录就不要建 Run。用户明确说"跳过访谈"也要登记未澄清项为 `[假设]`，不能直接开工。
 - **权限分级**：第 1–9 步只读取证/验证/评审/产品分析/架构设计/施工计划，施工阶段只出图纸；**第 10 步按白名单可写**，且必须先过开工闸（用户确认图纸 + 记回滚点）。写权限只在三仓三分支白名单内；**DEV 可写可回退、STAGE 先问用户授权再写/回退、PROD 禁止一切写操作**；全程不 commit、不 push、不碰线上开关。
 - 每条结论要有 file:line 或 SQL 查询结果；没有就写「未找到」。
@@ -346,3 +343,4 @@ orca orchestration worker-start --environment local --task <实施后端> \
 | 1.0.0 | 第 9 步接入开发阶段：后端架构师（`dev-backend`，folder:a89dd90b…）与前端开发（`dev-frontend`，folder:2351c509…）并行出**开发施工计划**，新增 specs/05-development.md；红线写死——只出施工图纸（改动清单/发布顺序/回滚/坑位），不改生产代码、不提交、不写库、不碰 prod；前端 0 改动则出回归用例；流水线覆盖到施工计划为止，代码评审/测试不在范围内 |
 | 1.1.0 | 新增第 10 步「实施」：用户确认施工计划后派实施 worker 按白名单真写代码，新增 specs/06-implementation.md（三仓三分支白名单 + 四道门禁[开工/编译/测试/提交] + 记回滚点 + 环境分级写权限）。**权限从全程只读改为分级**：第 1–9 步仍只读，第 10 步按白名单可写，环境分级 **DEV 可写可回退 / STAGE 先问用户授权再写·回退 / PROD 禁止一切写操作**；不 commit、不 push。工位表补实施工位；两个开发 bot 的 SOUL 红线同步放开 |
 | 1.1.1 | 06 spec 红线首条加**自证身份**：实施 worker 醒来先确认读的是 06 不是 05（两份 spec 输入/工位/工作区几乎一样、只有红线相反），拿错立即停手回报重建任务；机读结论 `PLAN_READY` = 拿错、`IMPL_DONE` = 正确，作为探针 |
+| 1.2.0 | **开工必读分层按需加载**：按信息类型分流——证据链类（访谈/验证/评审）读全文、结论继承类（产品/架构）读 HANDOFF 卡、行动清单类（施工/实施）读行动版全文 + 上游卡。新增 `specs/00-conventions.md`（L0 约定卡，16 条带出处）、`specs/00-decisions-hits.md`（DECISIONS 命中卡，一次检索复用）、`specs/00-handoff-template.md`（HANDOFF 统一模板，六份报告末尾必附）。03/04/05/06 输入段改为卡优先 + JIT 回原文；01/02 输入段不动（评审读全文），只要求报告末尾附卡；GitNexus / 库实测 / 目标文件行号核对不省 |

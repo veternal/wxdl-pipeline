@@ -4,6 +4,8 @@
 
 和前面所有阶段最大的不同：**前面只读，这一阶段按白名单可写**。写是有边界、有门禁、有回滚点的，不是放开手脚。
 
+**输入（行动清单类，不读上游全文）**：① `05-development-plan.md` **全文必读**——逐项改动清单就是施工图本身，卡装不下 `file:line` 表；② 架构产物的 `## HANDOFF` 卡（含 ADR 编号、坑位、`downstream_must_read` 导航）；③ `specs/00-conventions.md`（L0 约定卡）+ `specs/00-decisions-hits.md`（DECISIONS 命中卡，指纹要对上）；④ 开工前 `git rev-parse HEAD` + `git status --short`。需求原话、访谈、验证/评审/产品报告**不再通读**——要追出处时按施工计划条目和 HANDOFF 卡里的 `source` 定点回查。**取证核心不能省**：只改哪个文件就实际读哪个文件，`file:line` 不可凭转述；但不要全仓扫描。
+
 ## 一、红线（最高优先级，违反即任务失败）
 
 1. **动手前先自证身份**：确认你读的是 `06-implementation.md`（本文件），**不是 `05-development.md`**。这两份 spec 的输入、工位、工作区几乎一样，只有红线完全相反——05 全程只读只出图纸，06 按白名单可写。若你读到的第一条红线是"全程只读、不改生产代码、只出施工图纸"，说明拿错了 spec：**立即停手、不要改任何代码**，向派工方回报"spec 拿错，需重建任务"（Orca 已把 spec 快照进任务，改磁盘文件不生效）。交付物结尾应是 `IMPL_DONE`，不是 `PLAN_READY`；看到 `PLAN_READY` 就是拿错了。
@@ -88,3 +90,5 @@
 ```
 IMPL_DONE | repos=<改动仓库数> | gates=<通过的门禁数> | rollback_points=<记录的回滚点数> | uncommitted=yes
 ```
+
+**报告末尾（机读结论之后）必须附 `## HANDOFF` 块**，格式照抄 `specs/00-handoff-template.md`（单一来源，不另定义 schema）；`verdict` 填 IMPL_DONE，`inherited_constraints` 带本轮实际写入的 file:line，`pitfalls` 写本次实施真遇到的坑（若没遇到就写"本次无新增坑"并说明原因，不套通用模板）。

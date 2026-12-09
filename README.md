@@ -1,6 +1,6 @@
 # wxdl-pipeline
 
-文心雕龙研发流水线技能，用于 Orca。当前版本 **v1.1.1**。
+文心雕龙研发流水线技能，用于 Orca。当前版本 **v1.2.0**。
 
 > **需求由用户提供，技能不内置任何具体需求。** 每次启动先把用户给的需求原话写到 `specs/00-requirement.md`，worker 读它；换需求不用改 spec。
 
@@ -14,7 +14,7 @@
 
 **权限分级**：第 1–9 步只读，只出报告与图纸；第 10 步按白名单可写——**DEV 可写可回退 / STAGE 先问用户授权再写·回退 / PROD 禁止一切写操作**，全程不 commit、不 push。独立的代码评审、测试自动化阶段不在本技能范围内（实施闸里的编译/测试是自检门禁）。
 
-**开工前必读**（按顺序）：① **工作区总纲 `C:\wxdl\AGENT.MD`（单数、大写，优先级最高）**——七仓入口索引，含决策项判别铁律、只认 `C:\wxdl\` 副本、跨仓边界等硬约定；② 三个仓库的 `AGENTS.md` + 工作区 `C:\wxdl\DECISIONS.md` 的相关决策；③ GitNexus 分析结果（现状/影响面；本版索引无 FTS，BM25 关键词检索不可用）；④ 数据库先确认 MCP 是否已配（已配 `mysql-dev-copy` / `mysql-stage-rds` 就直接查）。
+**开工前必读（v1.2.0 分层按需加载）**：按信息类型分流，不是每阶段全读 ~4800 行。① **证据链类（访谈/验证/评审）读全文**——`C:\wxdl\AGENT.MD`（单数大写）+ 三仓 `AGENTS.md` + `DECISIONS.md` 原文 + GitNexus + 数据库 MCP 确认，评审要独立核对，证据不压缩；② **结论继承类（产品/架构）读 HANDOFF 卡**——只读 L0 约定卡 `specs/00-conventions.md`、DECISIONS 命中卡 `specs/00-decisions-hits.md`、上游报告末尾的 `## HANDOFF` 卡，按需回原文；③ **行动清单类（施工/实施）读行动版全文 + 上游卡**——架构精简执行版 / 施工计划全文必读，架构完整版 837 行默认不读、按卡的 `downstream_must_read` 定点回查。**GitNexus 实测、库实测、目标文件 `file:line` 核对所有阶段都不省。**
 
 - **S0 分层访谈**：按 5 维扫描，15 问上限（🔴阻塞必问 / 🟡补充给默认 / ⚪已知跳过），访谈记录落盘后再建任务。
 - **需求验证**：派 worker 查库 + 查代码，验证**用户本次提供的需求**能不能成立。
@@ -29,7 +29,10 @@
 | 文件 | 说明 |
 |---|---|
 | `SKILL.md` | 技能主文件：触发词、三仓库基线、启动流程、派工命令、硬性约束 |
-| `specs/01-requirement.md` | 需求验证 worker 的任务说明书 |
+| `specs/00-conventions.md` | L0 常驻约定卡：从 AGENT.MD + 三仓 AGENTS.md 提炼的 16 条硬约定，每条带 `source:file:line` |
+| `specs/00-decisions-hits.md` | DECISIONS 命中卡：第 0 步一次检索落盘，全链路复用，指纹校验 |
+| `specs/00-handoff-template.md` | HANDOFF 交接卡统一模板（单一来源）：六份报告末尾必附，字段 schema 在这里 |
+| `specs/01-requirement.md` | 需求验证 worker 的任务说明书（输入段未改，读全文；报告末尾附 HANDOFF 卡） |
 | `specs/02-review.md` | 需求评审 worker 的任务说明书 |
 | `specs/03-product-analysis.md` | 产品分析 worker 的任务说明书（GO 后派产品经理） |
 | `specs/04-architecture-worker.md` | 架构设计 worker 的任务说明书（双文档交付：完整版 + 精简执行版） |
@@ -62,6 +65,7 @@
 
 | 版本 | 改动 |
 |---|---|
+| v1.2.0 | 开工必读分层按需加载：证据链类（访谈/验证/评审）读全文、结论继承类（产品/架构）读 HANDOFF 卡、行动清单类（施工/实施）读行动版全文 + 上游卡；新增 `specs/00-conventions.md`（L0 约定卡）、`specs/00-decisions-hits.md`（DECISIONS 命中卡）、`specs/00-handoff-template.md`（HANDOFF 统一模板，六份报告末尾必附）；03/04/05/06 输入段改卡优先 + JIT 回原文，01/02 输入段不动只要求附卡；GitNexus/库实测/行号核对不省 |
 | v1.1.1 | 06 spec 红线首条加自证身份：实施 worker 醒来先确认读的是 06 不是 05，拿错立即停手回报重建；机读结论 `PLAN_READY`=拿错、`IMPL_DONE`=正确作探针 |
 | v1.1.0 | 新增第 10 步「实施」：用户确认施工计划后按白名单真写代码；新增 `specs/06-implementation.md`（三仓三分支白名单 + 四道门禁[开工/编译/测试/提交] + 回滚点 + 环境分级写权限）；权限从全程只读改为分级：第 1–9 步只读、第 10 步可写，DEV 可写可回退 / STAGE 先问用户授权 / PROD 禁止一切写；不 commit 不 push；两个开发 bot 的 SOUL 红线同步放开 |
 | v1.0.0 | 第 9 步接入开发阶段：`dev-backend` + `dev-frontend` 并行出施工计划；新增 `specs/05-development.md`；红线=只读出图纸，不改代码/不提交/不写库/不碰 prod；前端 0 改动则出回归用例 |

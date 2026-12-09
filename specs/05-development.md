@@ -11,19 +11,24 @@
 
 一句话记住：**你出的是施工图纸，不是房子本身。**
 
-## 输入（全部要读，缺哪个就在报告里写"未找到"）
+## 输入（行动清单类：精简版全文 + 上游交接卡）
 
-| 输入 | 文件 | 用途 |
-|---|---|---|
-| 需求原话 | `specs/00-requirement.md` | 范围基准 |
-| 访谈记录 | `specs/00-interview.md` | 假设与影响 |
-| 需求验证报告（取轮次最大） | `specs/01-verification-report*.md` | 取证结论 |
-| 需求评审报告（取轮次最大） | `specs/02-review-report*.md` | GO 结论与放行条件 |
-| 产品分析报告 | `specs/03-product-analysis-report.md` | 目标 / 非目标 / 验收 / 成功指标 |
-| 架构完整文档 | `specs/04-architecture-design.md` | ADR、模块边界、改动面 |
-| **架构精简执行版** | `specs/04b-architecture-lean-execution.md` | 今日动作、试错路径、坑位、减半版 |
+| 输入 | 文件 | 读法 | 用途 |
+|---|---|---|---|
+| 需求原话 | `specs/00-requirement.md` | 全文 | 范围基准 |
+| 访谈记录 | `specs/00-interview.md` | 全文 | 假设与影响 |
+| 需求验证报告（轮次最大） | `specs/01-verification-report*.md` | **只读末尾 `## HANDOFF` 卡** | 取证结论 |
+| 需求评审报告（轮次最大） | `specs/02-review-report*.md` | **只读 HANDOFF 卡**，确认 `verdict=GO` | GO 结论与放行条件 |
+| 产品分析报告 | `specs/03-product-analysis-report.md` | **只读 HANDOFF 卡** | 目标 / 非目标 / 验收 / 成功指标 |
+| 架构完整文档 | `specs/04-architecture-design.md` | **默认不读全文**；卡上标 `[需原文]` 或 AD/detail 不够时按卡里的 `downstream_must_read` 定点回查对应节 | ADR、模块边界、改动面 |
+| **架构精简执行版** | `specs/04b-architecture-lean-execution.md` | **全文必读**（它就是行动版：今日动作、试错路径、坑位、减半版） | 施工顺序与坑位 |
+| 架构 HANDOFF 卡 | `specs/04-architecture-design.md` 末尾 `## HANDOFF` | 全文读卡 | 结论、ADR 编号、坑位、回查导航 |
 
-开工前必读（和上游一致，不能跳过）：`C:\wxdl\AGENT.MD`（单数大写）→ 三个仓库 `AGENTS.md` → `C:\wxdl\DECISIONS.md`。三个活跃副本是 `C:\wxdl\bestv-dragon-web`（develop-1.5，中划线）、`C:\wxdl\powerise-admin-web`（develop_1.5）、`C:\wxdl\aigc-powerise-api`（develop_1.5）。**不要读 `C:\vueprojects` 下的副本**。
+**指纹校验**：各卡 `requirement_fingerprint` 必须与 `00-requirement.md` 一致；不一致停手回报。上游报告若无 HANDOFF 块（存量旧报告），改读结论段 + "给下游的开工必读小节"。
+
+开工前必读（只读提炼件）：`specs/00-conventions.md`（L0 约定卡）+ `specs/00-decisions-hits.md`（DECISIONS 命中卡，指纹要对上）。三个活跃副本是 `C:\wxdl\bestv-dragon-web`（develop-1.5，中划线）、`C:\wxdl\powerise-admin-web`（develop_1.5）、`C:\wxdl\aigc-powerise-api`（develop_1.5）。**不要读 `C:\vueprojects` 下的副本**。
+
+**取证核心不能省**：写改动清单时 `file:line` 必须来自实际读过的 `C:\wxdl\` 目标文件，引原文片段；不要凭架构文档转述，也不要全仓扫描——只读本次要改的那几个文件。
 
 ## 你要产出的东西（一份施工计划文档）
 
@@ -115,3 +120,5 @@
 ```
 PLAN_READY | scope=<涉及仓库数> | blockers=<待拍板项数> | can_start_dev=<yes|no>
 ```
+
+**报告末尾（机读结论之后）必须附 `## HANDOFF` 块**，格式照抄 `specs/00-handoff-template.md`（单一来源，不另定义 schema）；`verdict` 填 PLAN_READY，`pitfalls` 继承架构卡 + 施工新发现的坑（不超过 3 条），`downstream_must_read` 指回改动清单表与回滚段。实施 worker 会读本施工计划**全文**，卡用于指纹校验与快速定位。

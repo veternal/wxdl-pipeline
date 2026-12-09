@@ -1,0 +1,38 @@
+# 00-conventions.md — L0 常驻约定卡（wxdl-pipeline v1.2.0）
+
+> **提炼件，非原文。** 原文以 `C:\wxdl\AGENT.MD` 与三仓 `AGENTS.md` 为准；本卡与原文冲突时以原文为准，并立即停手回报冲突。
+> 用途：第 0/1/2 阶段仍读原文（证据链不可压缩），本卡只作导航；第 3–6 阶段默认读本卡，需原文片段时按 `source` 定点回查，不通读。
+> 每次开工核对原文日期/哈希；原文更新后重提炼本卡并升版本号。
+
+## 工作区级（source: `C:\wxdl\AGENT.MD`）
+
+| # | 约定 | source |
+|---|---|---|
+| 1 | 只认 `C:\wxdl\` 活跃副本；`C:\vueprojects\bestv-dragon-web`、`C:\workspace\dms-media-gen` 是陈旧副本，不取证、不建索引、不改代码 | AGENT.MD:8, :186 |
+| 2 | 准备让用户决定任何事之前先过 `preflight-selfcheck`；能自己定的别问、没取证的别断言、交付前把同类扫完 | AGENT.MD:10-11 |
+| 3 | 决策项判别铁律：现状值（库/配置里）是重放项照抄，配置正确性归上线运营，迁移默认行为保持重放——不包装成开发前置决策 | AGENT.MD:13 |
+| 4 | 默认不产出文档、聊天汇报 2–4 句；本流水线要求产出报告属技能级明确要求，优先于该默认约定 | AGENT.MD:14 |
+| 5 | 方案设计前必查 GitNexus：结构/拓扑/调用矩阵看 `history/gitnexus-code-analysis-20261128.md`(v4) + 最新增量 `-20261129.md`；规模/路由/行数以 AGENT.MD §1/§4 的 2026-12-07 口径为准 | AGENT.MD:12 |
+| 6 | 跨仓全是运行时字符串，GitNexus 图里没有边；必须读 `vite.config.ts` / `application*.yml` / `DcProperties` / `ScriptGenRelayConfig` 核实，不能只看图谱 | AGENT.MD:179-180 |
+| 7 | `impact` 只算单仓，跨仓消费者（web/admin）不在计数内，跨仓改动手工评估另一端 | AGENT.MD:182 |
+| 8 | 本版七仓索引不含 FTS：`ftsProfile=full` 是假象，真可用看 `capabilities.fts`；定位靠 `clusters`/`query`/`cypher`/`impact`，不用 BM25 | AGENT.MD:6, :209 |
+| 9 | 索引新鲜度：查 `gitnexus://repo/{name}/context`；stale 就提示用户重跑，技能不自跑、不下载 | AGENT.MD:76-79, :208 |
+| 10 | 环境分级：DEV api `10.212.1.28:31007` / MySQL `10.212.1.28:33061/aigc_powerise_copy`（`aigc_powerise_dev` 是空库别连）；STAGE api `10.212.1.28:31006`；PROD 只读账号 | AGENT.MD:108-137 |
+| 11 | api 根 pom 默认 `maven.test.skip=true`，无 CI 门禁；bot 的"测试通过"不算最终结论，以用户本机复核为准 | AGENT.MD:185 |
+
+## 仓库级（source: 各仓 `AGENTS.md`）
+
+| # | 约定 | source |
+|---|---|---|
+| 12 | api/admin：改函数/类/方法前 MUST 跑 `impact`（upstream），报告 callers/processes/risk；grep 不能替代图分析 | api/AGENTS.md:10,19；admin/AGENTS.md:10,19 |
+| 13 | api/admin：HIGH/CRITICAL risk 必须告警；`risk: UNKNOWN` 不等于低风险，空 caller 集不等于没人用——需文本搜索复核 | api:12-13,20；admin:12-13,20 |
+| 14 | api/admin：提交前 MUST 跑 `detect_changes`；`partial:true`/`truncated:true` 不算干净检查；不用 find-and-replace 重命名符号 | api:11,21-22；admin:11,21-22 |
+| 15 | web：环境包必须用对应脚本（`build:test`/`build:staging`/`build:prod`），不能用 `pnpm build` 代替；测试 `pnpm test`(vitest) | bestv-dragon-web/AGENTS.md:9-24 |
+| 16 | 实施阶段只改白名单三仓三分支；禁 `C:\vueprojects`、禁 master/origin/master 派生、禁 push/merge | SKILL.md §三仓基线 + specs/06-implementation.md §二 |
+
+## 使用规则
+
+1. 第 0/1/2 阶段：仍读 `AGENT.MD` + 三仓 `AGENTS.md` 原文（证据链不可压缩），本卡只作导航。
+2. 第 3–6 阶段：默认读本卡；需要原文片段时按 `source` 定点回查，不通读。
+3. 本卡与原文冲突 → 立即停手回报，以原文为准。
+4. 换需求或原文更新后重提炼本卡，并同步更新卡内的版本与日期。
