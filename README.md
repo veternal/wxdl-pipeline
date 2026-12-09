@@ -1,6 +1,6 @@
 # wxdl-pipeline
 
-文心雕龙研发流水线技能，用于 Orca。当前版本 **v1.3.1**。
+文心雕龙研发流水线技能，用于 Orca。当前版本 **v1.3.2**。
 
 > **需求由用户提供，技能不内置任何具体需求。** 每次启动先把用户给的需求原话写到本轮 `RUN_DIR/00-requirement.md`，worker 读它；换需求不用改 spec——**spec 里不含任何具体需求的数值、表名、类名、用例编号**（v1.3.1 起）。
 
@@ -24,6 +24,7 @@
 - **开发施工计划（架构可进开发后，并行）**：后端架构师 + 前端开发各出一份施工计划（改动清单、迁移映射、发布顺序与回滚、坑位清单、减半版）。**只读**：不改代码、不提交、不写库、不碰 prod；前端若 0 改动则只出回归用例。工位：`dev-backend`（`folder:a89dd90b-0434-4fc8-91d6-5f4474937ace`）、`dev-frontend`（`folder:2351c509-0d34-4a8c-a81d-bdb791446b74`）。
 - **实施（用户确认施工计划后，可写）**：过开工闸（用户点头 + 报告头记下开工前 git HEAD/status）后派实施 worker 按白名单真写代码，走四道门禁（开工/编译/测试/提交）、记回滚点、产出 diff 交用户验收。写权限只限三仓三分支白名单；**DEV 可写可回退 / STAGE 先问用户授权 / PROD 禁止一切写**，不 commit 不 push。前端是否可改以产品分析报告结论为准，结论为 0 行代码改动时只做回归用例验证。工位：`dev-backend` / `dev-frontend`（同上工作区）。
 - **产物落盘（v1.3.0 起）**：所有需求、访谈、报告、施工计划、实施报告一律写本轮 `RUN_DIR`（`C:\wxdl\.pipeline\<YYYY-MM-DD>-<slug>\`），技能目录只放定义。worker 首步读 `C:\wxdl\.pipeline\CURRENT` 定位 `RUN_DIR` 并校验 `run.json` 的需求指纹，对不上就停手回报。
+- **路径基准（v1.3.2 起）**：spec 与机制卡里出现的 `specs/xx.md` 一律指**技能目录下的同名文件**（与派出的 spec 同目录），**不是 worker 的 cwd（三仓之一）下的 `specs/`**——那里没有这些文件。找不到就停手回报，不要去别处搜或自己造。`RUN_DIR/xx.md` 一律指解析出的产物目录。
 
 ## 文件
 
@@ -68,6 +69,7 @@
 
 | 版本 | 改动 |
 |---|---|
+| v1.3.2 | **补 `specs/` 路径基准声明（可执行性缺口）**：01–06 各在 RUN_DIR 解析段后新增「路径基准（全篇通用）」，明确 `specs/xx.md` 一律指 wxdl-pipeline 技能目录下同名文件（与派出的 spec 同目录），**不是 cwd（三仓之一）下的 `specs/`**，找不到即停手回报；`00-run-dir.md` 头部同步加基准声明。起因：19 处 `specs/*.md` 引用全为相对路径却无基准说明，而 worker 的 cwd 是具体仓库；同文件内跨技能引用（`dev-team/agents/product-manager.md`）却是绝对路径，两种写法混用 |
 | v1.3.1 | **spec 泛化：05/06 不再携带历史需求内容**。删掉 05 里的 `112 → 49 行 / 48 组`、`match_conditions`/`condition_hash` 取值、`ConditionHasher.hash`/`SHA2(CAST)`、`model 26` 补行、`model 34 × img_layering` 例外行、"jar 不晚于数据"、`test_conf` 重复键、R-1/R-4 回归、4 个固定坑位、减半版 `N=50`；删掉 06 里的 `model 34`、`ConditionHasher`/`SHA2`、`test_conf`、R-1/R-4/R-6、`ADR-004`。改为"照抄上游产物 + 标出处 + 上游缺失即停手回报"，每节补"本需求不涉及时怎么写"；05/06 各加「本 spec 不含任何需求内容」读取原则；SKILL.md 硬性约束新增「spec 只写做法、不写需求内容」。具体值完整保留在 `RUN_DIR` 的 00-requirement / 01 / 03 / 04 / 04b 中 |
 | v1.3.0 | **定义与产物分离（结构性变更）**：产物从技能目录迁到 `RUN_DIR`（`C:\wxdl\.pipeline\<run-dir>\`），技能目录只留定义。新增 `specs/00-run-dir.md`（产物目录约定单一来源）；`00-decisions-hits.md` 拆为模板 `00-decisions-hits-template.md` + `RUN_DIR/00-decisions-hits.md`；01–06 输入/输出路径全部改 `RUN_DIR/`；施工计划按工位固定 `-backend`/`-frontend` 防并行覆盖；架构产物固定名。18 份 bot 副本从 23 文件 / 708K 降到 11 文件 / 148K |
 | v1.2.1 | 新增 `specs/00-context-routing.md`：v1.2.0 分流规则的独立总说明（10 节，供查阅与交接）；仅文档新增，规则与执行口径不变 |

@@ -4,7 +4,9 @@
 评审上一阶段的《需求验证报告》，判断这份需求**验证得够不够扎实、结论能不能放行**。这是需求阶段的门禁，不是代码评审，也不是架构评审。
 
 ## 评审基准（读文件，不写死）
-**先解析 `RUN_DIR`**（规则见 `specs/00-run-dir.md`；CURRENT 缺失 / 目录不存在 / `run.json` 指纹对不上 → 停手回报）。
+**先解析 `RUN_DIR`**（规则见本技能 `specs/00-run-dir.md`；CURRENT 缺失 / 目录不存在 / `run.json` 指纹对不上 → 停手回报）。
+
+> **路径基准（全篇通用）**：本 spec 里所有 `specs/xx.md` 都指 **wxdl-pipeline 技能目录下的同名文件**（与你手上这份 spec 同目录，绝对路径形如 `C:\Users\cheng.qun\.agents\skills\wxdl-pipeline\specs\` 或对应 bot 副本的 `...\skills\wxdl-pipeline\specs\`），**不是你 cwd（三仓之一）下的 `specs/`**——那里没有这些文件。凡看到 `specs/` 前缀按此理解，不要因为找不到就去别处搜或自己造。`RUN_DIR/xx.md` 则一律指解析出的产物目录。
 
 先读 `RUN_DIR/00-requirement.md` 的**需求原话（raw_text）**，这是本轮唯一基准。报告的验证对象必须就是这段话；若报告验证的是别的需求（历史案例、自己脑补的），属 critical，直接 NO-GO。若该文件不存在或 raw_text 为空，说明用户没提供需求——停下来报告，不要凭空评审。
 

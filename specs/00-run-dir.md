@@ -1,7 +1,8 @@
-# 00-run-dir.md — 产物目录约定（RUN_DIR，单一来源，v1.3.0）
+# 00-run-dir.md — 产物目录约定（RUN_DIR，单一来源，v1.3.2）
 
 > **本文件是「产物写到哪里」的唯一出处。** 各 spec 只引用，不重复定义。
 > 一句话：**技能目录只放定义，产物一律写 `RUN_DIR`。**
+> **路径基准**：spec 与机制卡里出现的 `specs/xx.md`，一律指 **wxdl-pipeline 技能目录下的同名文件**（与派出给你的 spec 同目录：`C:\Users\cheng.qun\.agents\skills\wxdl-pipeline\specs\` 或对应 bot 副本 `<bot>\skills\wxdl-pipeline\specs\`），**不是 cwd（三仓之一）下的 `specs/`**。找不到就停手回报，不要去别处搜或自己造。
 
 ## 一、定义与产物必须分离
 

@@ -4,7 +4,9 @@
 
 和前面所有阶段最大的不同：**前面只读，这一阶段按白名单可写**。写是有边界、有门禁、有回滚点的，不是放开手脚。
 
-**先解析 `RUN_DIR`**（规则见 `specs/00-run-dir.md`；CURRENT 缺失 / 目录不存在 / `run.json` 指纹对不上 → 停手回报）。
+**先解析 `RUN_DIR`**（规则见本技能 `specs/00-run-dir.md`；CURRENT 缺失 / 目录不存在 / `run.json` 指纹对不上 → 停手回报）。
+
+> **路径基准（全篇通用）**：本 spec 里所有 `specs/xx.md` 都指 **wxdl-pipeline 技能目录下的同名文件**（与你手上这份 spec 同目录，绝对路径形如 `C:\Users\cheng.qun\.agents\skills\wxdl-pipeline\specs\` 或对应 bot 副本的 `...\skills\wxdl-pipeline\specs\`），**不是你 cwd（三仓之一）下的 `specs/`**——那里没有这些文件。凡看到 `specs/` 前缀按此理解，不要因为找不到就去别处搜或自己造。`RUN_DIR/xx.md` 则一律指解析出的产物目录。
 
 **输入（行动清单类，不读上游全文）**：① 施工计划 **全文必读**——后端工位读 `RUN_DIR/05-development-plan-backend.md`、前端工位读 `RUN_DIR/05-development-plan-frontend.md`，逐项改动清单就是施工图本身，卡装不下 `file:line` 表；② 架构产物的 `## HANDOFF` 卡（`RUN_DIR/04-architecture-design.md` 末尾，含 ADR 编号、坑位、`downstream_must_read` 导航）；③ `specs/00-conventions.md`（L0 约定卡，定义）+ `RUN_DIR/00-decisions-hits.md`（DECISIONS 命中卡，指纹要对上）；④ 开工前 `git rev-parse HEAD` + `git status --short`。需求原话、访谈、验证/评审/产品报告**不再通读**——要追出处时按施工计划条目和 HANDOFF 卡里的 `source` 定点回查（需要时读 `RUN_DIR/00-requirement.md`）。**取证核心不能省**：只改哪个文件就实际读哪个文件，`file:line` 不可凭转述；但不要全仓扫描。
 

@@ -1,7 +1,7 @@
 ---
 name: wxdl-pipeline
 description: 文心雕龙研发流水线技能（用户提供需求→S0 分层访谈→需求验证→需求评审→NO-GO 打回重做→再评审，最多 3 轮→GO 后产品分析→架构设计→开发施工计划→用户确认图纸后实施落地）。当用户说"跑文心雕龙流水线 / 启动 wxdl 流水线 / 验证这个需求 / 走一遍需求验证 / 进入开发 / 开始实施"时触发。需求一律由用户现场提供、不内置；开工必读改为**三层按需加载**：第 0/1/2 阶段（访谈/验证/评审，证据链不可压缩）第一时间读工作区总纲 C:\wxdl\AGENT.MD（单数 AGENT.MD，不是 AGENTS.md）再读三个仓库 AGENTS.md 与 DECISIONS.md、参考 gitnexus、查数据库先确认 MCP；第 3–6 阶段（产品/架构/施工/实施，结论继承）只读 L0 约定卡 specs/00-conventions.md + DECISIONS 命中卡 RUN_DIR/00-decisions-hits.md + 上游报告末尾的 HANDOFF 卡，按需回原文；所有阶段 GitNexus 实测/库实测/目标文件行号核对不省。**技能目录只放定义，所有产物写 RUN_DIR（C:\wxdl\.pipeline\<run-dir-name>\，解析规则见 specs/00-run-dir.md）**。再用 requirements-design 的 S0 分层访谈（15 问上限）跟用户把需求问清楚，用 Orca orchestration 命令建任务、派 worker 查库查代码验证需求能不能成立，评审不通过就把意见发回需求分析师重做，GO 后依次派产品经理做产品分析、架构师做架构设计、后端架构师与前端开发并行出开发施工计划；用户确认施工计划后，第 10 步按白名单派实施 worker 真写代码，走编译/测试/提交门禁、记回滚点。第 1–9 步只读；第 10 步按白名单可写，环境分级：DEV 可写可回退、STAGE 先问用户授权再写/回退、PROD 禁止一切写操作；不 commit、不 push、不碰 prod。
-version: 1.3.1
+version: 1.3.2
 ---
 
 # wxdl-pipeline — 文心雕龙需求验证闭环
@@ -354,3 +354,4 @@ orca orchestration worker-start --environment local --task <实施后端> \
 | 1.2.1 | 新增 `specs/00-context-routing.md`：v1.2.0 分流规则的独立总说明（10 节：背景实测体积、按信息类型分流总表、逐阶段速查表、三张机制卡、HANDOFF 字段 schema、不省的取证核心、体积对比、存量旧报告降级、反模式、落地清单）。仅文档新增，分流规则与执行口径不变（仍以 SKILL.md + 各 spec 输入段 + 00-handoff-template.md 为准） |
 | 1.3.0 | **定义与产物分离（结构性变更）**：产物从技能目录迁到 `RUN_DIR`（`C:\wxdl\.pipeline\<run-dir-name>\`），技能目录只保留定义。新增 `specs/00-run-dir.md`（产物目录约定单一来源：目录结构、CURRENT/run.json 解析三步、写边界、一次 Run 一目录、历史相对引用声明）；`00-decisions-hits.md` 拆为模板 `00-decisions-hits-template.md`（定义）与 `RUN_DIR/00-decisions-hits.md`（产物）；01–06 全部输入/输出段路径改为 `RUN_DIR/`；施工计划后端/前端改固定文件名 `-backend`/`-frontend` 防并行覆盖；架构产物固定名 `04-architecture-design.md` + `04b-architecture-lean-execution.md`。硬性约束新增「技能目录只放定义」，并明确写 `RUN_DIR` 是本职、不受 SOUL 只读条款限制 |
 | 1.3.1 | **spec 泛化：05/06 不再携带历史需求内容**。05 删除"112 → 49 行 / 48 组"、`match_conditions`/`condition_hash` 取值、`ConditionHasher.hash`/`SHA2(CAST)`、`model 26` 补行、`model 34 × img_layering` 例外行、"jar 不晚于数据"、`test_conf` 重复键、R-1/R-4 回归、4 个固定坑位、减半版 N=50；06 删除 `model 34`、`ConditionHasher`/`SHA2`、`test_conf`、R-1/R-4/R-6、ADR-004。改为「照抄上游产物 + 标出处 + 上游缺失即停手回报」，并给每节补"本需求不涉及时的写法"；05/06 各加「本 spec 不含任何需求内容」读取原则（文件内任何具体标识符视为历史残留、不得照抄）。04 的 `downstream_must_read` 示例去具体化；分流文档反模式补两条（把历史需求数值写进 spec、用留空代替显式「无」）。具体值仍完整保留在 `RUN_DIR` 的 00-requirement / 01 / 03 / 04 / 04b 中 |
+| 1.3.2 | **补 `specs/` 路径基准声明（可执行性缺口）**：01–06 各在解析段后新增「路径基准（全篇通用）」段，明确 `specs/xx.md` 一律指 wxdl-pipeline 技能目录下同名文件（与派出的 spec 同目录），**不是 cwd（三仓之一）下的 `specs/`**，找不到即停手回报；`00-run-dir.md` 头部同步加一句基准声明。起因：19 处 `specs/*.md` 引用全为相对路径却无基准说明，而 worker 的 cwd 是具体仓库，`specs/` 在那里不存在；同文件内跨技能引用（`dev-team/agents/product-manager.md`）却是绝对路径，两种写法混用 |
