@@ -1,7 +1,7 @@
 ---
 name: wxdl-pipeline
 description: 文心雕龙研发流水线技能（用户提供需求→S0 分层访谈→需求验证→需求评审→NO-GO 打回重做→再评审，最多 3 轮→GO 后产品分析→架构设计→开发施工计划→用户确认图纸后实施落地）。当用户说"跑文心雕龙流水线 / 启动 wxdl 流水线 / 验证这个需求 / 走一遍需求验证 / 进入开发 / 开始实施"时触发。需求一律由用户现场提供、不内置；开工必读改为**三层按需加载**：第 0/1/2 阶段（访谈/验证/评审，证据链不可压缩）第一时间读工作区总纲 C:\wxdl\AGENT.MD（单数 AGENT.MD，不是 AGENTS.md）再读三个仓库 AGENTS.md 与 DECISIONS.md、参考 gitnexus、查数据库先确认 MCP；第 3–6 阶段（产品/架构/施工/实施，结论继承）只读 L0 约定卡 specs/00-conventions.md + DECISIONS 命中卡 specs/00-decisions-hits.md + 上游报告末尾的 HANDOFF 卡，按需回原文；所有阶段 GitNexus 实测/库实测/目标文件行号核对不省。再用 requirements-design 的 S0 分层访谈（15 问上限）跟用户把需求问清楚，用 Orca orchestration 命令建任务、派 worker 查库查代码验证需求能不能成立，评审不通过就把意见发回需求分析师重做，GO 后依次派产品经理做产品分析、架构师做架构设计、后端架构师与前端开发并行出开发施工计划；用户确认施工计划后，第 10 步按白名单派实施 worker 真写代码，走编译/测试/提交门禁、记回滚点。第 1–9 步只读；第 10 步按白名单可写，环境分级：DEV 可写可回退、STAGE 先问用户授权再写/回退、PROD 禁止一切写操作；不 commit、不 push、不碰 prod。
-version: 1.2.0
+version: 1.2.1
 ---
 
 # wxdl-pipeline — 文心雕龙需求验证闭环
@@ -344,3 +344,4 @@ orca orchestration worker-start --environment local --task <实施后端> \
 | 1.1.0 | 新增第 10 步「实施」：用户确认施工计划后派实施 worker 按白名单真写代码，新增 specs/06-implementation.md（三仓三分支白名单 + 四道门禁[开工/编译/测试/提交] + 记回滚点 + 环境分级写权限）。**权限从全程只读改为分级**：第 1–9 步仍只读，第 10 步按白名单可写，环境分级 **DEV 可写可回退 / STAGE 先问用户授权再写·回退 / PROD 禁止一切写操作**；不 commit、不 push。工位表补实施工位；两个开发 bot 的 SOUL 红线同步放开 |
 | 1.1.1 | 06 spec 红线首条加**自证身份**：实施 worker 醒来先确认读的是 06 不是 05（两份 spec 输入/工位/工作区几乎一样、只有红线相反），拿错立即停手回报重建任务；机读结论 `PLAN_READY` = 拿错、`IMPL_DONE` = 正确，作为探针 |
 | 1.2.0 | **开工必读分层按需加载**：按信息类型分流——证据链类（访谈/验证/评审）读全文、结论继承类（产品/架构）读 HANDOFF 卡、行动清单类（施工/实施）读行动版全文 + 上游卡。新增 `specs/00-conventions.md`（L0 约定卡，16 条带出处）、`specs/00-decisions-hits.md`（DECISIONS 命中卡，一次检索复用）、`specs/00-handoff-template.md`（HANDOFF 统一模板，六份报告末尾必附）。03/04/05/06 输入段改为卡优先 + JIT 回原文；01/02 输入段不动（评审读全文），只要求报告末尾附卡；GitNexus / 库实测 / 目标文件行号核对不省 |
+| 1.2.1 | 新增 `specs/00-context-routing.md`：v1.2.0 分流规则的独立总说明（10 节：背景实测体积、按信息类型分流总表、逐阶段速查表、三张机制卡、HANDOFF 字段 schema、不省的取证核心、体积对比、存量旧报告降级、反模式、落地清单）。仅文档新增，分流规则与执行口径不变（仍以 SKILL.md + 各 spec 输入段 + 00-handoff-template.md 为准） |

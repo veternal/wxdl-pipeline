@@ -1,6 +1,6 @@
 # wxdl-pipeline
 
-文心雕龙研发流水线技能，用于 Orca。当前版本 **v1.2.0**。
+文心雕龙研发流水线技能，用于 Orca。当前版本 **v1.2.1**。
 
 > **需求由用户提供，技能不内置任何具体需求。** 每次启动先把用户给的需求原话写到 `specs/00-requirement.md`，worker 读它；换需求不用改 spec。
 
@@ -32,6 +32,7 @@
 | `specs/00-conventions.md` | L0 常驻约定卡：从 AGENT.MD + 三仓 AGENTS.md 提炼的 16 条硬约定，每条带 `source:file:line` |
 | `specs/00-decisions-hits.md` | DECISIONS 命中卡：第 0 步一次检索落盘，全链路复用，指纹校验 |
 | `specs/00-handoff-template.md` | HANDOFF 交接卡统一模板（单一来源）：六份报告末尾必附，字段 schema 在这里 |
+| `specs/00-context-routing.md` | 开工必读分流规则总说明（v1.2.0 起）：为什么分流/怎么分/每阶段读什么/省在哪/踩过的坑。执行口径以 SKILL.md + 各 spec 输入段 + 00-handoff-template.md 为准 |
 | `specs/01-requirement.md` | 需求验证 worker 的任务说明书（输入段未改，读全文；报告末尾附 HANDOFF 卡） |
 | `specs/02-review.md` | 需求评审 worker 的任务说明书 |
 | `specs/03-product-analysis.md` | 产品分析 worker 的任务说明书（GO 后派产品经理） |
@@ -65,6 +66,7 @@
 
 | 版本 | 改动 |
 |---|---|
+| v1.2.1 | 新增 `specs/00-context-routing.md`：v1.2.0 分流规则的独立总说明（10 节，供查阅与交接）；仅文档新增，规则与执行口径不变 |
 | v1.2.0 | 开工必读分层按需加载：证据链类（访谈/验证/评审）读全文、结论继承类（产品/架构）读 HANDOFF 卡、行动清单类（施工/实施）读行动版全文 + 上游卡；新增 `specs/00-conventions.md`（L0 约定卡）、`specs/00-decisions-hits.md`（DECISIONS 命中卡）、`specs/00-handoff-template.md`（HANDOFF 统一模板，六份报告末尾必附）；03/04/05/06 输入段改卡优先 + JIT 回原文，01/02 输入段不动只要求附卡；GitNexus/库实测/行号核对不省 |
 | v1.1.1 | 06 spec 红线首条加自证身份：实施 worker 醒来先确认读的是 06 不是 05，拿错立即停手回报重建；机读结论 `PLAN_READY`=拿错、`IMPL_DONE`=正确作探针 |
 | v1.1.0 | 新增第 10 步「实施」：用户确认施工计划后按白名单真写代码；新增 `specs/06-implementation.md`（三仓三分支白名单 + 四道门禁[开工/编译/测试/提交] + 回滚点 + 环境分级写权限）；权限从全程只读改为分级：第 1–9 步只读、第 10 步可写，DEV 可写可回退 / STAGE 先问用户授权 / PROD 禁止一切写；不 commit 不 push；两个开发 bot 的 SOUL 红线同步放开 |
