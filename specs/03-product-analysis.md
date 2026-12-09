@@ -14,7 +14,7 @@
 2. **S0 访谈记录（全文，必读）**：`RUN_DIR/00-interview.md`。🔴 答案、🟡 默认值、`[假设]` 与 `impact_if_wrong` 全部作为既定输入，不重复问用户、不擅自推翻。
 3. **需求验证报告的 HANDOFF 卡**：上一阶段产物末尾的 `## HANDOFF` 块（优先读 Orca 传入的依赖输入；本地兜底取 `RUN_DIR/01-verification-report*.md` 中轮次最大的那份的卡）。卡里给的是现状取证、候选方案、影响面结论。
 4. **需求评审报告的 HANDOFF 卡**：上一阶段产物末尾的 `## HANDOFF` 块（本地兜底取 `RUN_DIR/02-review-report*.md` 轮次最大那份）。**只处理卡上 `verdict=GO` 的那一轮**；读到 NO-GO，立即停下并报告"需求未放行，产品分析不得开工"。
-5. **HANDOFF 的指纹校验**：两张卡的 `requirement_fingerprint` 必须与 `00-requirement.md` 的 raw_text 一致；不一致说明串了需求，停手回报，不拿旧卡办新事。
+5. **HANDOFF 的指纹校验**：两张卡的 `requirement_digest` 必须与 `00-requirement.md` 全文一致，`requirement_revision` 必须等于 `run.json` 当前值。**两者任一不符**都说明串了需求或用的是旧口径，停手回报，不拿旧卡办新事。
 
 **按需回原文（JIT）**：卡上标 `[需原文]` 的字段、需要引用原文片段、或卡与库/代码实测冲突时，才回读对应报告原文相应小节；不要通读 500 行报告。上游报告若没有 HANDOFF 块（存量旧报告），改读该报告的结论段 + "给下游的开工必读小节"，不强制回头补卡。
 
@@ -25,7 +25,7 @@
 **本阶段起不再通读约定原文**，只读提炼件：
 
 1. `specs/00-conventions.md`（L0 常驻约定卡，16 条，每条带 `source:file:line`）——覆盖工作区总纲 `AGENT.MD`、三个仓库 `AGENTS.md` 的硬约定；需要原文片段时按 `source` 定点回查。
-2. `RUN_DIR/00-decisions-hits.md`（DECISIONS 命中卡）——第 0 步已一次性检索并落盘，这里只读命中条目，不再全文检索 1889 行的 `DECISIONS.md`；卡上 `requirement_fingerprint` 必须对得上。
+2. `RUN_DIR/00-decisions-hits.md`（DECISIONS 命中卡）——第 0 步已一次性检索并落盘，这里只读命中条目，不再全文检索 1889 行的 `DECISIONS.md`；卡上 `requirement_digest` 与 `requirement_revision` 必须对得上。
 3. 数据库优先查 Orca 已配 MCP（`mysql-dev-copy` / `mysql-stage-rds`），有就查真实数据；没有就退回代码 DDL/migration 并标 `[未验证]`，不要编造连接串。
 
 ## 你要产出的东西（产品边界，不是技术方案）

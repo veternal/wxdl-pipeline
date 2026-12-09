@@ -1,4 +1,4 @@
-# 00-run-dir.md — 产物目录约定（RUN_DIR，单一来源，v1.3.2）
+# 00-run-dir.md — 产物目录约定（RUN_DIR，单一来源，v1.3.8）
 
 > **本文件是「产物写到哪里」的唯一出处。** 各 spec 只引用，不重复定义。
 > 一句话：**技能目录只放定义，产物一律写 `RUN_DIR`。**
@@ -19,7 +19,7 @@ v1.3.0 之前两者混在同一个 `specs/` 目录里，造成三个问题：18 
 C:\wxdl\.pipeline\
   CURRENT                        ← 单行文本，当前 Run 的目录名（无换行、无引号）
   <YYYY-MM-DD>-<slug>\           ← 一次 Run 一个目录
-    run.json                     ← run_id（可先填 pending，run-create 后回填）/ requirement_fingerprint / objective / artifacts
+    run.json                     ← run_id（可先填 pending，run-create 后回填）/ requirement_digest / requirement_revision / objective / artifacts
     README.md                    ← 本 Run 产物索引，并声明「报告内 specs/x.md 相对引用指本目录」
     00-requirement.md            ← 需求原话（raw_text）
     00-interview.md              ← S0 访谈记录
@@ -41,12 +41,43 @@ C:\wxdl\.pipeline\
 `RUN_DIR` 是相对定位，不写死绝对路径——换 Run 不用改任何 spec。
 
 1. 读 `C:\wxdl\.pipeline\CURRENT`，取第一行非空文本作为 `<run-dir-name>`；`RUN_DIR = C:\wxdl\.pipeline\<run-dir-name>`。
-2. 读 `RUN_DIR\run.json`，把 `requirement_fingerprint` 与手上的需求比对（手上需求指 `RUN_DIR\00-requirement.md` 的 `raw_text`，或任务下发时携带的指纹）。
-3. 三项全部成立才开工：CURRENT 存在且非空、RUN_DIR 存在、指纹一致。
+2. 读 `RUN_DIR\run.json`，**校验两样，都要对**：
+
+   | 字段 | 怎么算 | 防的是 |
+   |---|---|---|
+   | `requirement_revision` | 取 `RUN_DIR\00-requirement.md`「修订登记」表最后一行 `rev<N>`；无该表按 `rev0` | **旧口径办新事**（用户改了目标但下游还在跑旧结论） |
+   | `requirement_digest` | `sha256(规范化后的 00-requirement.md 全文)` 前 8 位 | **串需求**（目录与本轮需求不是一份） |
+
+3. 三项全部成立才开工：CURRENT 存在且非空、RUN_DIR 存在、**digest 与 revision 都对得上**。
 4. **任一项不成立 → 停手回报，不自己找目录、不自己新建、不退回技能目录写产物。** 具体报什么：
    - CURRENT 不存在或为空 → 「未指定当前 Run，请先建 Run 目录并写入 CURRENT」
    - RUN_DIR 不存在 → 「CURRENT 指向 `<name>` 但目录不存在」
-   - `run.json` 缺失或指纹不符 → 「Run 目录与本轮需求不匹配（指纹 `<手上>` vs `<目录>`），疑似串需求」
+   - `run.json` 缺失 → 「Run 目录缺 run.json，无法校验是否串需求」
+   - digest 不符 → 「Run 目录与本轮需求不是同一份（digest `<手上>` vs `<目录>`），疑似串需求」
+   - revision 不符 → 「手上口径是 `<rev X>`，目录登记是 `<rev Y>`，**疑似用旧口径办新事**，请确认改跑哪几步」
+
+### digest 的精确算法（唯一口径，别自己发明）
+
+```text
+输入 = RUN_DIR/00-requirement.md 的完整文件内容
+规范化 = 去掉 UTF-8 BOM → 把所有 \r\n 和 \r 换成 \n → 删除每行行尾空白 → 文件末尾补一个 \n
+digest = sha256(规范化结果) 的十六进制前 8 位，写成 sha256:xxxxxxxx
+```
+
+**覆盖范围是整个文件**，包括 `## 需求原话（raw_text）` 与其后的所有 `## 追加 / 勘误 / 修订 / 最终基线` 小节——**只覆盖 raw_text 是不够的**：实测有 Run 把最终基线写在文件第 132 行，而 raw_text 在前 20 行内，"减少录入次数 → 减数据行"这类改口径对 raw_text 前 60 字毫无影响。
+
+### 修订怎么登记（append-only，永不改写 raw_text）
+
+用户改口径、追加约束、勘误时：
+
+1. 在 `00-requirement.md` **末尾**追加 `## 修订 rev<N>（<时间> / <触发>）` 小节，写清覆盖了哪条、现在以什么为准。
+2. 在文件头「修订登记」表加一行（`rev / 时间 / 触发原话 / 覆盖了什么`）。
+3. 更新 `run.json`：`requirement_revision = rev<N>`，`requirement_digest` 按上面算法重算，并把这次变更记进 `run.json` 的 `revisions[]`。
+4. 修订后**之前所有 GO / 已确认结论一律作废**，必须重新向用户确认影响哪几步。
+
+### 旧字段兼容
+
+v1.3.8 之前 `run.json` 用的是 `requirement_fingerprint`（`raw_text` 前 60 字 + sha256 前 8 位）。该字段**保留只读、不再参与校验**（存量 Run 里还有）。读到只有 `requirement_fingerprint` 的 Run 时：按旧口径校验"raw_text 没换"，同时在报告里标 `run_json: legacy-fingerprint`，并提示用户"该 Run 未登记修订，无法区分是否改过口径"。
 
 ## 四、写产物是本职，不需要额外授权
 
@@ -58,7 +89,7 @@ C:\wxdl\.pipeline\
 
 ## 五、一次 Run 一个目录，不覆盖
 
-- 换需求 = **新建 Run 目录**（日期-slug）→ 写 `run.json`（`run_id` 可先填 `pending`）→ 更新 `CURRENT`（单行写目录名）→ 写 `00-requirement.md` → `run-create` 后把真 `run_id` 回填 `run.json` → 重建任务。不是覆盖旧目录。
+- 换需求 = **新建 Run 目录**（日期-slug）→ 写 `run.json`（`run_id` 可先填 `pending`；`requirement_revision` 填 `rev0`；`requirement_digest` 按 §三 算法算）→ 更新 `CURRENT`（单行写目录名）→ 写 `00-requirement.md` → `run-create` 后把真 `run_id` 回填 `run.json` → 重建任务。不是覆盖旧目录。
 - 每份报告文件名带轮次（`-r1`/`-r2`/`-r3`）或阶段固定名，同阶段重跑不覆盖上一轮。
 - 后端与前端并行出施工计划时各写各的文件（`-backend` / `-frontend` 后缀），**不许写同一个文件名**——两个 worker 并行，同名会互相覆盖。
 

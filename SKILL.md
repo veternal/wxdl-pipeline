@@ -1,7 +1,7 @@
 ---
 name: wxdl-pipeline
 description: 文心雕龙研发流水线技能（用户提供需求→S0 分层访谈→需求验证→需求评审→NO-GO 打回重做→再评审，最多 3 轮→GO 后产品分析→架构设计→开发施工计划→用户确认图纸后实施落地）。当用户说"跑文心雕龙流水线 / 启动 wxdl 流水线 / 验证这个需求 / 走一遍需求验证 / 进入开发 / 开始实施"时触发。需求一律由用户现场提供、不内置；开工必读改为**三层按需加载**：第 0/1/2 阶段（访谈/验证/评审，证据链不可压缩）第一时间读工作区总纲 C:\wxdl\AGENT.MD（单数 AGENT.MD，不是 AGENTS.md）再读三个仓库 AGENTS.md 与 DECISIONS.md、参考 gitnexus、查数据库先确认 MCP；第 3–6 阶段（产品/架构/施工/实施，结论继承）只读 L0 约定卡 specs/00-conventions.md + DECISIONS 命中卡 RUN_DIR/00-decisions-hits.md + 上游报告末尾的 HANDOFF 卡，按需回原文；所有阶段 GitNexus 实测/库实测/目标文件行号核对不省。**技能目录只放定义，所有产物写 RUN_DIR（C:\wxdl\.pipeline\<run-dir-name>\，解析规则见 specs/00-run-dir.md）**。再用 requirements-design 的 S0 分层访谈（15 问上限）跟用户把需求问清楚，用 Orca orchestration 命令建任务、派 worker 查库查代码验证需求能不能成立，评审不通过就把意见发回需求分析师重做，GO 后依次派产品经理做产品分析、架构师做架构设计、后端架构师与前端开发并行出开发施工计划；用户确认施工计划后，第 10 步按白名单派实施 worker 真写代码，走编译/测试/提交门禁、记回滚点。第 1–9 步只读；第 10 步按白名单可写，环境分级：DEV 可写可回退、STAGE 先问用户授权再写/回退、PROD 禁止一切写操作；不 commit、不 push、不碰 prod。
-version: 1.3.7
+version: 1.3.8
 ---
 
 # wxdl-pipeline — 文心雕龙需求验证闭环
@@ -35,7 +35,7 @@ C:\Users\cheng.qun\.claude\skills\wxdl-pipeline\      ← 目录联接，内容�
 
 **产物不写进技能目录。** 技能目录 `C:\Users\cheng.qun\.agents\skills\wxdl-pipeline\` 只放定义（`SKILL.md` + `specs/00-*` 机制卡 + `specs/0N-*` worker 说明书）；一轮 Run 的所有产物写在 `RUN_DIR` 下。`RUN_DIR` 的解析规则、目录结构、写入边界见 `specs/00-run-dir.md`（单一来源）。
 
-先解析 `RUN_DIR`（读 `C:\wxdl\.pipeline\CURRENT` → 目录名 → 校验 `run.json` 的 `requirement_fingerprint`），再把需求原文**逐字**写进 `RUN_DIR/00-requirement.md`，作为本轮唯一基准。格式：
+先解析 `RUN_DIR`（读 `C:\wxdl\.pipeline\CURRENT` → 目录名 → 校验 `run.json` 的 `requirement_digest` 与 `requirement_revision`，**两者都要对**：digest 防串需求、revision 防用旧口径办新事，定义见 `specs/00-run-dir.md` §三），再把需求原文**逐字**写进 `RUN_DIR/00-requirement.md`，作为本轮唯一基准。格式：
 
 ```
 # 本次需求（用户提供）
@@ -84,11 +84,11 @@ C:\Users\cheng.qun\.claude\skills\wxdl-pipeline\      ← 目录联接，内容�
 
 ### L0 — DECISIONS 命中卡（一次检索，全链路复用）
 
-`RUN_DIR/00-decisions-hits.md`（模板 `specs/00-decisions-hits-template.md`，模板是定义、数据是产物，两者已拆开）：第 0 步把模板复制到 `RUN_DIR`，用本次需求关键词一次性全文检索 `C:\wxdl\DECISIONS.md`（1889 行，在父目录不在仓库根），把命中条目 + 落地状态 + 行号落盘。第 1–6 阶段**只读这张卡，不重复检索原文**；卡上 `requirement_fingerprint` 对不上就停手回报。关键词从 `RUN_DIR/00-requirement.md` 的 raw_text 提取，不套固定词表。
+`RUN_DIR/00-decisions-hits.md`（模板 `specs/00-decisions-hits-template.md`，模板是定义、数据是产物，两者已拆开）：第 0 步把模板复制到 `RUN_DIR`，用本次需求关键词一次性全文检索 `C:\wxdl\DECISIONS.md`（1889 行，在父目录不在仓库根），把命中条目 + 落地状态 + 行号落盘。第 1–6 阶段**只读这张卡，不重复检索原文**；卡上 `requirement_digest` 或 `requirement_revision` 对不上就停手回报。关键词从 `RUN_DIR/00-requirement.md` 取（raw_text 与追加定案都算），不套固定词表。
 
 ### L1 — HANDOFF 交接卡（每份报告末尾都附）
 
-`specs/00-handoff-template.md` 是统一模板（单一来源）：`artifact / stage / round / verdict / requirement_fingerprint / inherited_constraints / open_questions / pitfalls / downstream_must_read / derived_from`。
+`specs/00-handoff-template.md` 是统一模板（单一来源）：`artifact / stage / round / verdict / requirement_digest / requirement_revision / dispatch_id / inherited_constraints / open_questions / pitfalls / downstream_must_read / derived_from`。
 
 - 六份报告（01 验证 / 02 评审 / 03 产品 / 04 架构 / 05 施工计划 / 06 实施）末尾**都必须附 `## HANDOFF` 块**；02 评审会把缺卡列为 medium、指纹对不上列为 high。
 - 卡是**下游索引 + 结论载体**，不是替代报告：01/02 的下游（评审）仍读报告全文；03–06 的下游默认只读卡。
@@ -103,16 +103,35 @@ C:\Users\cheng.qun\.claude\skills\wxdl-pipeline\      ← 目录联接，内容�
 
 ## 角色与工作区（派工用）
 
-| 环节 | 角色 | bot（botId） | 工作区 ID | spec 文件 |
-|---|---|---|---|---|
-| 需求验证 | 需求分析师 | `bot` / ab0a5600-ccb9-4a20-95f0-6ed9e35c2dc0 | folder:108bd46d-2106-45c6-9785-4633804eb0db | specs/01-requirement.md |
-| 需求评审 | 评审师 | `bot-2` / ca83dce9-1079-46a7-9405-b99979fe8290 | folder:044204cb-6b17-48f5-a18c-ca49c2481f57 | specs/02-review.md |
-| 产品分析（GO 后） | 产品经理 | `dev-product-manager` / e5ecfaad-4d90-474d-99e2-efbde90b980c | folder:a389260c-d42c-4c73-99b4-92fa608dc090 | specs/03-product-analysis.md |
-| 架构设计（产品分析后） | 架构师 | `dev-architect` / 6e9309e7-0854-4293-b560-85e5ed8b3e2d | folder:caafec59-27ae-4125-830b-49d9e0e0099d | specs/04-architecture-worker.md |
-| 开发施工计划（架构后，并行） | 后端架构师 | `dev-backend` / 82aadf9a-0d34-4be5-8310-6e60db5667ee | folder:a89dd90b-0434-4fc8-91d6-5f4474937ace | specs/05-development.md |
-| 开发施工计划（架构后，并行） | 前端开发 | `dev-frontend` / af7255af-ee12-4725-9c35-bec8674113a5 | folder:2351c509-0d34-4a8c-a81d-bdb791446b74 | specs/05-development.md |
-| 实施（用户确认图纸后，可写） | 后端架构师 | `dev-backend` / 82aadf9a-0d34-4be5-8310-6e60db5667ee | folder:a89dd90b-0434-4fc8-91d6-5f4474937ace | specs/06-implementation.md |
-| 实施（前端 0 改动则只验证） | 前端开发 | `dev-frontend` / af7255af-ee12-4725-9c35-bec8674113a5 | folder:2351c509-0d34-4a8c-a81d-bdb791446b74 | specs/06-implementation.md |
+| 环节 | 角色 | bot（botId） | 工作区 ID | 读写 | spec 文件 |
+|---|---|---|---|---|---|
+| 需求验证 | 需求分析师 | `bot` / ab0a5600-ccb9-4a20-95f0-6ed9e35c2dc0 | folder:108bd46d-2106-45c6-9785-4633804eb0db | 只读 | specs/01-requirement.md |
+| 需求评审 | 评审师 | `bot-2` / ca83dce9-1079-46a7-9405-b99979fe8290 | folder:044204cb-6b17-48f5-a18c-ca49c2481f57 | 只读 | specs/02-review.md |
+| 产品分析（GO 后） | 产品经理 | `dev-product-manager` / e5ecfaad-4d90-474d-99e2-efbde90b980c | folder:a389260c-d42c-4c73-99b4-92fa608dc090 | 只读 | specs/03-product-analysis.md |
+| 架构设计（产品分析后） | 架构师 | `dev-architect` / 6e9309e7-0854-4293-b560-85e5ed8b3e2d | folder:caafec59-27ae-4125-830b-49d9e0e0099d | 只读 | specs/04-architecture-worker.md |
+| 开发施工计划（架构后，并行） | 后端架构师 | `dev-backend` / 82aadf9a-0d34-4be5-8310-6e60db5667ee | folder:a89dd90b-0434-4fc8-91d6-5f4474937ace | 只读 | specs/05-development.md |
+| 开发施工计划（架构后，并行） | 前端开发 | `dev-frontend` / af7255af-ee12-4725-9c35-bec8674113a5 | folder:2351c509-0d34-4a8c-a81d-bdb791446b74 | 只读 | specs/05-development.md |
+| 实施（用户确认图纸后，可写） | 后端架构师 | `dev-backend` / 82aadf9a-0d34-4be5-8310-6e60db5667ee | folder:a89dd90b-0434-4fc8-91d6-5f4474937ace | **可写** | specs/06-implementation.md |
+| 实施（前端 0 改动则只验证） | 前端开发 | `dev-frontend` / af7255af-ee12-4725-9c35-bec8674113a5 | folder:2351c509-0d34-4a8c-a81d-bdb791446b74 | **可写** | specs/06-implementation.md |
+
+**这张表的「读写」列不是权限，是约定。** 平台侧没有权限参数（`worker-start` 18 个参数里没有）、bot 也没有工具白名单（`bot.json` 只有 id/name/agent/avatar/members/skillProjects），所以同一个 bot、同一个 folder 派出去的 05 和 06，**平台完全无法区分谁能写**。凡声称"已隔离"都是假话——落地靠 `specs/00-dispatch-identity.md` 的三个抓手（权限询问 deny / 四元组核对 / 写前路径自检）。
+
+### 派工前后必须核对身份（`specs/00-dispatch-identity.md`，单一来源）
+
+派工不是"敲一条命令就完事"，是**三条命令 + 四项核对**：
+
+```bash
+# 1) 派工
+orca orchestration worker-start --environment local --task <taskId> --worktree <folder> --agent claude --json
+# 2) 取 dispatch 上下文（把返回原文贴进本轮汇报）
+orca orchestration dispatch-show --environment local --task <taskId> --json
+# 3) 核对 dispatch 记录
+orca orchestration worker-show --environment local --dispatch <dispatchId> --json
+```
+
+四项核对：`taskId` 属本轮 Run、`dispatchId` 与后续 `worker-read` 一致、worktree 与上表该工位一致、spec 与磁盘 md5 一致。缺一即停，不许"先跑起来再说"。
+
+**所有命令统一带 `--environment local`，`worker-read` 也不例外**（旧版示例漏过它，缺了会连到默认环境）。`worker-read --dispatch` 的 ID 只许从本次派工/`dispatch-show` 返回里取，不许从记忆或上一轮复制。
 
 角色规范引用 `C:\Users\cheng.qun\.agents\skills\dev-team\agents\`（product-manager / software-architect / backend-architect / frontend-developer / code-reviewer），访谈规则引用 `C:\Users\cheng.qun\.agents\skills\requirements-design\SKILL.md` §3，评审用 `~/.agents/skills/panel-review/SKILL.md`。单一来源，本技能不复制。
 
@@ -126,6 +145,25 @@ C:\Users\cheng.qun\.claude\skills\wxdl-pipeline\      ← 目录联接，内容�
 
 - **本轮还没有 Run 目录时**（新需求）：建 `C:\wxdl\.pipeline\<YYYY-MM-DD>-<slug>\`（slug 从需求原话提炼，短、可读、不含空格），写 `run.json`（`run_id` 先填 `pending`，第 1 步 `run-create` 后回填真实值）和 `CURRENT`（单行、无引号、只写目录名）。结构见 `specs/00-run-dir.md`。
 - **已有 Run 要继续**（打回重做等）：直接读 `CURRENT` 解析，校验 `run.json` 指纹；不符就停手回报，不另开目录。
+
+#### 需求口径变了怎么办（C-01，v1.3.8 新增，必读）
+
+`00-requirement.md` 里 `raw_text` **永不改写**，但用户现场追加约束、改口径、勘误是常态——本仓实测：一个 Run 的 `00-requirement.md` 在 raw_text 之后堆了 7 个追加/勘误小节，最终基线写在**第 132 行**。旧口径"指纹 = raw_text 前 60 字 + sha256 前 8 位"**只覆盖前 60 字**，所以"把减少录入次数改成减数据行"这种改口径，指纹完全不变，旧 GO 依然"有效"——这就是评审 C-01。
+
+规则（四条，缺一条就有串口径风险）：
+
+1. **每次改口径都登记，且只追加不改写**：在 `00-requirement.md` 末尾新增 `## 修订 rev<N>（<时间> / <触发>）` 小节写清"覆盖了哪条、现在以什么为准"，同时在文件头的「修订登记」表加一行：
+
+   ```markdown
+   ## 修订登记（append-only）
+   | rev | 时间 | 触发（用户原话摘一句） | 覆盖了什么 |
+   |---|---|---|---|
+   | 1 | 2026-12-08 15:20 | "不是减少录入次数，是减少数据行" | 覆盖 rev0 的目标口径 |
+   ```
+
+2. **`revision` 与 `digest` 双写进 `run.json`**：每加一次修订 `requirement_revision` +1；`requirement_digest` 按**全文**重算（定义见 `specs/00-run-dir.md` §三，不是 raw_text 前 60 字）。
+3. **旧 GO 立即失效**：修订落盘后，之前所有"GO / 可以开工 / 已确认"的结论**一律作废**，必须重新向用户确认"本次改口径影响哪几步、要不要重跑"。不许静默继续、不许拿修订前的报告当依据。
+4. **HANDOFF 卡必须带 `requirement_revision`**：下游看到卡的 revision 低于 `run.json` 当前值 → 该卡过期，停手回报（判据见 `specs/00-handoff-template.md`）。
 
 ### 第 0.5 步：S0 分层访谈（必做，不可跳过）
 
@@ -203,7 +241,7 @@ orca orchestration worker-start --environment local --task <验证> \
 ### 第 5 步：验证完成后派评审
 
 被唤醒（收到验证 worker_done）时：
-1. `orca orchestration worker-read --dispatch <dispatch_id>` 读结果，把验证结论简要汇总给用户。
+1. `orca orchestration worker-read --environment local --dispatch <dispatch_id>` 读结果，把验证结论简要汇总给用户。
 2. 派评审 worker：
 
 ```bash
@@ -301,27 +339,88 @@ orca orchestration worker-start --environment local --task <前端施工> \
   --worktree folder:2351c509-0d34-4a8c-a81d-bdb791446b74 --agent claude --json
 ```
 
-派完结束本轮，等 Orca 唤醒。两份施工计划都回来后 `worker-read` 读，向用户汇报：**改动面摘要、后端逐项清单、前端回归用例、发布顺序铁律、坑位清单、待拍板项**。汇报完**不要自己进第 10 步**——实施是写操作，必须用户看完图纸明确点头才启动。
+派完结束本轮，等 Orca 唤醒。**两份都回来才往下走**，只回来一份不许汇报"计划已完成"（v1.3.8 前这里靠人盯，第 10 步的 `--deps` 只挂了后端，前端缺口不阻塞派工 —— 这是评审 A-04 指出的 BLOCKER，第 9.5 步就是补它）。
 
 **这一环的红线写死在 spec 里，汇报时也要向用户重申**：两份计划都是施工图纸，没有改任何代码、没有提交、没有写库、没有碰 prod。
 
 坑：两个 worker 用**同一份** `specs/05-development.md`，靠工作区区分前后端；spec 里已写明"前端 0 改动就出回归用例，不要硬造改动"，不必为前端另写 spec。
 
-### 第 10 步：用户确认图纸后，派实施 worker 真写代码（可写，带门禁）
+### 第 9.5 步：汇合双计划，出审批清单（A-04，不汇合不许进第 10 步）
 
-**开工闸（必须先过）**：向用户确认 `RUN_DIR/05-development-plan-*.md`（后端 `-backend`、前端 `-frontend`），拿到明确"可以开工"。**派工前**在每个待改仓记下回滚点——`git rev-parse HEAD` + `git status --short`，写进报告头。没确认、没记回滚点就不派工。
+两份计划回来后，**不许直接跳第 10 步**。先做汇合，产出 `RUN_DIR/05-approval-checklist.md`——它才是第 10 步的放行凭据，不是那两份计划本身。
 
-用户点头后，建实施任务、派实施 worker（后端按白名单写代码；前端本需求 0 代码改动，只做回归用例验证）：
+**汇合三件事**：
+
+1. **读机读结论行**：两份各自必须有 `PLAN_READY | scope=<仓数> | blockers=<待拍板项数> | can_start_dev=<yes|no>`。缺行、或行里字段不全 → 该份判未完成，打回重出。
+2. **三项交叉校验**（任一不过就停，不许"先实施再补"）：
+
+   | 校验 | 通过条件 | 不过怎么办 |
+   |---|---|---|
+   | 两份都在 | `05-development-plan-backend.md` **和** `05-development-plan-frontend.md` 都存在（前端判 0 改动也必须出这份，不能拿"没改动"当缺口） | 停手，等缺的那份回来 |
+   | 可开工 | 两份都 `blockers = 0` 且 `can_start_dev = yes` | **不进第 10 步**，把 blocker 逐条抛给用户裁决 |
+   | 范围自洽 | 两份 §1「本次改哪几个仓」合起来 = 实际要动的仓，且无冲突（同一仓两边都判要改却给出不同改法 = 契约冲突） | 冲突抛用户，不自己裁 |
+
+3. **写审批清单**（我写，不派 worker）。格式固定，缺字段即无效：
+
+   ```markdown
+   # 05 审批清单（AP-<YYYYMMDD>-<序号>）
+
+   ## 冻结点
+   - approval_id: AP-<YYYYMMDD>-<序号>
+   - run_id: <runId>
+   - requirement_revision: <rev N>
+
+   ## 两份计划（md5 + 机读结论原文）
+   | 工位 | 文件 | md5 | 机读结论行 |
+   |---|---|---|---|
+   | 后端 | 05-development-plan-backend.md | <前8位> | PLAN_READY \| scope=X \| blockers=0 \| can_start_dev=yes |
+   | 前端 | 05-development-plan-frontend.md | <前8位> | ... |
+
+   ## 合并后的写入授权（逐条，第 10 步只能照这个范围写）
+   | # | 绝对路径 | 分支 | 环境 | 来源（哪份计划 §1 / 第几条） |
+   |---|---|---|---|---|
+
+   ## 阻塞项
+   <blockers=0 就写「无」；>0 逐条列，且本清单不得有「用户授权」行>
+
+   ## 用户授权
+   - 状态: pending | granted
+   - 原话: <用户说"可以开工"的原话，逐字>
+   - 时间: <时间戳>
+   ```
+
+**放行条件**：`blockers: 无` + `用户授权: granted` + 授权范围与两份计划 §1 逐条对得上。三样齐了才算"图纸确认完毕"，才能进第 10 步。缺一样就停——**不许拿"用户之前说过可以"代替本次授权**。
+
+### 第 10 步：审批清单放行后，派实施 worker 真写代码（可写，带门禁）
+
+**开工闸（必须先过，三样缺一不派工）**：
+
+1. `RUN_DIR/05-approval-checklist.md` 存在，且 `blockers: 无`、`用户授权: granted`（第 9.5 步产出，**不认口头"上次说过可以"**）。
+2. 清单里的「合并后的写入授权」表逐条对得上两份施工计划 §1 —— 第 10 步只能在这个范围里写。
+3. **派工前**在每个待改仓记下回滚点：`git rev-parse HEAD` + `git status --short --untracked-files=all`，**并把 `status` 全量原文存进 `RUN_DIR/05-rollback-points.md`**（只记"有改动"三个字不够，还原时没法区分哪些是你改的、哪些是用户原本就有的脏工作区）。
+
+**派工命令**（`--deps` 必须挂**两个**施工任务 —— 只挂后端就是 A-04 那个 BLOCKER）：
 
 ```bash
 orca orchestration task-create --environment local --run <runId> \
   --task-title "实施（后端）" --display-name "实施（后端）" \
-  --deps '["<后端施工>"]' \
+  --deps '["<后端施工>","<前端施工>"]' \
   --spec-file "C:/Users/cheng.qun/.agents/skills/wxdl-pipeline/specs/06-implementation.md" --json
 
 orca orchestration worker-start --environment local --task <实施后端> \
   --worktree folder:a89dd90b-0434-4fc8-91d6-5f4474937ace --agent claude --json
 ```
+
+派完按 `specs/00-dispatch-identity.md` 抓手 2 核对四元组（`dispatch-show` + `worker-show`），把返回原文贴进本轮汇报再来收工。
+
+**前端工位**：计划判 0 代码改动 → 不建实施任务，由前端工位按 06 spec 只跑回归用例；计划判有改动 → 同样建任务，`--deps` 一样挂两份施工任务。
+
+**派工期间我自己的动作边界**（D-01 的落地，见 `specs/00-dispatch-identity.md` 抓手 1）：
+
+- worker 弹出**任何**写类权限询问，**先判"这条路径/分支/环境在不在审批清单的写入授权表里"**。
+- 不在 → `orca orchestration deny --environment local --dispatch <id> --prompt <approval_id> --reason "超出审批清单授权范围"`，然后把这件事报给用户。**不许因为"它已经开始写了"就 approve**。
+- 在 → 可以 approve，但要记「批准了什么、依据清单第几行」。
+- STAGE 的库 / 配置写、任何 PROD 写 → 一律 deny，问也不批。
 
 派完结束本轮，等 Orca 唤醒。实施 worker 回来后 `worker-read` 读报告，核对**四道门禁是否逐仓通过、diff 清单、改动文件列表、每个仓的开工回滚点**，再向用户汇报。到此整条流水线结束——**代码评审自动化、测试自动化仍是独立阶段，不在本技能范围内**；实施闸里的编译/测试只是自检门禁。
 
@@ -339,9 +438,12 @@ orca orchestration worker-start --environment local --task <实施后端> \
 - **worker spec 只写做法、不写需求内容**：`specs/0N-*.md` 是工位说明书，不许出现具体需求的数值、表名、类名、开关名、用例编号、AD 编号——这些一律从 `RUN_DIR` 上游产物照抄并标出处，上游没给就写"上游未给 X"并回报。spec 里残留的任何具体标识符都会被 worker 当成权威答案，换需求后就变成照着旧需求施工。
 - **技能目录只放定义、产物只写 RUN_DIR**：`~/.agents/skills/wxdl-pipeline/` 及其 18 份 bot 副本只存 `SKILL.md` / `README.md` / `specs/00-*` 机制卡 / `specs/0N-*` worker 说明书，**禁止往里写任何报告、需求、访谈、命中卡**（会污染副本、串需求、误提交）。产物一律写 `RUN_DIR`，解析规则与写边界见 `specs/00-run-dir.md`。写 `RUN_DIR` 是本职交付动作，不受 bot `SOUL.md` 的「外部系统只读」兜底条款限制。
 - **开工必读按阶段分流**：第 0/1/2 阶段（访谈/验证/评审）读 `AGENT.MD`（单数大写）+ 三仓 `AGENTS.md` + `DECISIONS.md` 原文 + GitNexus + 确认数据库 MCP，证据链不压缩；第 3–6 阶段只读 L0 约定卡 `specs/00-conventions.md` + DECISIONS 命中卡 `RUN_DIR/00-decisions-hits.md` + 上游 HANDOFF 卡，按需回原文。GitNexus 实测 / 库实测 / 目标文件行号核对**所有阶段都不省**。
-- **HANDOFF 卡必须随报告产出**：六份报告末尾都附 `## HANDOFF` 块（模板 `specs/00-handoff-template.md`），`requirement_fingerprint` 与本轮需求一致；下游默认只读卡，卡不合格等于下游断粮。
+- **HANDOFF 卡必须随报告产出**：六份报告末尾都附 `## HANDOFF` 块（模板 `specs/00-handoff-template.md`），`requirement_digest` **与 `requirement_revision` 两者**都要与本轮 `00-requirement.md` / `run.json` 一致；下游默认只读卡，卡不合格等于下游断粮。
+- **派工不是敲一条命令**：派完必须按 `specs/00-dispatch-identity.md` 抓手 2 核对四元组（`taskId` / `dispatchId` / `worktree` / spec md5），把 `dispatch-show` 与 `worker-show` 返回原文贴进汇报；所有命令（**含 `worker-read`**）统一带 `--environment local`。
+- **写权限在平台侧拦不住，所以必须用 deny 补**：worker 弹出写类权限询问时，先判这条路径/分支/环境在不在 `RUN_DIR/05-approval-checklist.md` 的「合并后的写入授权」表里；不在就 `deny`（带理由），在才 `approve` 并记依据。**不许因"已经开始写了"就放行**；STAGE / PROD 写一律 deny。任何报告不许写"已隔离 / 权限已收紧"——平台没有权限参数，`isolation` 现阶段只能是 `not-achieved`。
+- **审批绑定在产物上，不绑在文件名上**：第 10 步的放行凭据是 `RUN_DIR/05-approval-checklist.md`（含 `approval_id` / 两份计划 md5 / 合并后的写入授权表 / 用户授权原话），不是"通用文件名 + 口头点头"。`--deps` 必须同时挂两个施工任务。
 - **S0 访谈不可跳过**：没有访谈记录就不要建 Run。用户明确说"跳过访谈"也要登记未澄清项为 `[假设]`，不能直接开工。
-- **权限分级**：第 1–9 步只读取证/验证/评审/产品分析/架构设计/施工计划，施工阶段只出图纸；**第 10 步按白名单可写**，且必须先过开工闸（用户确认图纸 + 记回滚点）。写权限只在三仓三分支白名单内；**DEV 可写可回退、STAGE 先问用户授权再写/回退、PROD 禁止一切写操作**；全程不 commit、不 push、不碰线上开关。
+- **权限分级**：第 1–9 步只读取证/验证/评审/产品分析/架构设计/施工计划，施工阶段只出图纸；**第 10 步按白名单可写**，且必须先过开工闸（审批清单 granted + 记回滚点）。写权限只在三仓三分支白名单内；**DEV 可写可回退、STAGE 先问用户授权再写/回退、PROD 禁止一切写操作**；全程不 commit、不 push、不碰线上开关。
 - 每条结论要有 file:line 或 SQL 查询结果；没有就写「未找到」。
 - 交付物按验证维度分组、表格化。
 - gate 未放行前不派工；派工后不轮询，等 Orca 唤醒。
@@ -373,3 +475,4 @@ orca orchestration worker-start --environment local --task <实施后端> \
 | 1.3.5 | **技能从未被 worker 加载（根本原因，比任何 spec 措辞都重要）**：实测 claude worker 的技能清单 = `~/.claude/skills` 的 35 个，其中**没有 `wxdl-pipeline`** —— 它只装在 `~/.agents/skills`（`orca skills installed` 把它标为 `Agent skills home`），而 claude agent 只读 `Claude Code home`（`~/.claude/skills`）。两次派工（`--name gate-audit` 无对应 bot 目录 / `--name dev-backend` 有 bot 目录）**均返回 `Unknown skill: wxdl-pipeline`**。⇒ v1.3.0–v1.3.4 四轮 spec 修改对 worker **一次都没生效**；此前所有产物都靠派工单人工手抄规则，而手抄的门禁口径恰好是旧的（无 `cd`、无 `Tests run`），这才是编译假绿灯的真实来源。修法：在 `C:\Users\cheng.qun\.claude\skills\wxdl-pipeline` 建**目录联接**指向 `C:\Users\cheng.qun\.agents\skills\wxdl-pipeline`（单一内容源，改一次两边都生效）；SKILL.md 新增「**技能根目录在哪**」一节，写死两个等价入口的绝对路径，并说明 worker 的 cwd 是隔离 worktree、里面永远没有 `specs\`（在 cwd 里 `Glob **/xx.md` 必然搜不到，是搜错地方而不是技能没加载）。配套口径：派工单**只给目标、不抄规则**，规则一律由 worker 读技能获取，杜绝两份规则漂移 |
 | 1.3.6 | **测试闸重新定义：只对本次改动负责，不为全仓存量买单**（用户定案 2026-12-09：存量测试异常一律不修）。`06-implementation.md` §四新增「测试闸判什么」一节 + 测试闸表格行改写 + §七 判据同步。判据两条：① 覆盖本次改动的用例必须真跑且 `Failures = Errors = 0`（`Tests run: N`，N > 0）；② 若跑了更大范围，须与 `RUN_DIR/06-baseline-test-failures.md` 基线逐条对比，**出现基线之外的 `类名#方法名` 即判红**。基线必须在**动手改之前**跑、条目精确到 `类名#方法名`；拿不到基线时用 `-pl <模块> -am -DskipTests install` 装上游 jar + `-pl <模块> -Pci test` 单模块跑，并在报告里声明「未覆盖上游模块测试」；存量失败单列成表并标「非本次引入」。**严禁**为让门禁变绿而删用例、注释断言、加 `@Disabled`、放宽断言或改别的模块测试（伪造门禁）；缩 `-Dtest` 范围允许但必须写明未覆盖多少。依据：本仓实测 `aigc-dc` 全模块 559 用例 / 9 failures / 26 errors（编辑器渲染、视频帧、模型策略、资产导入、WebP，与 VS2 路由无关），且 `aigc-system` 测试源码本身编译失败（`SystemUserManageServiceCreateTest:55` 的 `any()` 撞 `BaseMapper.insert(T)`/`insert(Collection<T>)` 重载）⇒「必须全绿」在真实仓永远不可达，旧判据会把每轮实施都判死 |
 | 1.3.7 | **前端门禁补三条前置事实**（2026-12-09 两仓实测）。`06-implementation.md` §四 三仓对照表后新增「前端构建的前置事实」：① vite `prepareOutDir` 清空旧 `dist` 会被宿主 safe-delete 按批量阈值（50）拦截，报 `[safe-delete][SAFE_DELETE_BULK_CONFIRM_REQUIRED]`，**报错发生在 `N modules transformed` 之后、不是代码错误**；处置是旧 `dist` 改名 `dist.bak-<ts>`，不删、也不许关 `CODEBUDDY_SAFE_DELETE_ENABLED`；实测 `powerise-admin-web` 871 文件、`bestv-dragon-web` 268 文件必然撞。② 两仓 `scripts.build` 含金量不同：`powerise-admin-web` 只有 `vite build`（**不含类型检查**，存量 68 处 `error TS`），`bestv-dragon-web` 是 `vue-tsc -b && vite build`；按各自脚本判门禁，额外跑 `type-check` 只能作附加信息，存量类型债标「非本次引入」，不许改 `tsconfig`/加 `@ts-ignore` 去凑绿。③ 测试基线必须与本次**同开关状态**：`bestv-dragon-web` 在 `VITE_VS2_USE_MODEL_CATALOG=true` 下 4 failed、`false` 下 9 failed（多 5 条 `vs2ModelCatalog.modelKey`），两边状态不同则判据②「新增失败为 0」失去可比性。另：测试闸行补「前端仓有 `test` 脚本（如 vitest）按同一两条判据走，基线落 `06-baseline-test-failures-frontend.md`；无 test 脚本则构建即全部门禁」 |
+| 1.3.8 | **第一批 BLOCKER 修复：把"纸面权限"换成"可核对 + 可拒绝"**（第三方独立评审 D-01 / F-02 / E-01 / A-04 / C-01）。新增机制卡 `specs/00-dispatch-identity.md`（单一来源），先摆实测事实：`worker-start` 18 个参数**无任何权限参数**、`bot.json` **无工具白名单** ⇒「05 只读 / 06 可写」在平台侧没有强制拦截，任何"已隔离"都是假话。三个真实抓手：① **权限询问 deny**——01–05 触发任何写类询问一律 `deny`，06 超出审批清单授权范围的路径/分支/环境也一律 `deny`，`approve` 只在本次已授权时用并留痕；② **四元组核对**（F-02）——派工后 `dispatch-show` + `worker-show` 核对 `taskId` / `dispatchId` / `worktree` / spec md5，**所有命令（含 `worker-read`）统一带 `--environment local`**（旧示例漏过它）；③ **写前自检**（D-01）——06 进仓前断言 `rev-parse --show-toplevel` = `C:\wxdl\<repo>`、`--abbrev-ref HEAD` = 白名单分支、该仓在计划 §1 在册。E-01：05 spec 补「只读自证」红线——三仓 `git status --short --untracked-files=all` 为空 + `guard_actions: deny=N approve=0`，并明确 marker（`PLAN_READY`/`IMPL_DONE`）只能事后识别错派、不能证明写权限。A-04：新增**第 9.5 步「汇合双计划 + 出审批清单」**——两份计划必须都在、`blockers=0` 且 `can_start_dev=yes`、范围无冲突，产出 `RUN_DIR/05-approval-checklist.md`（`approval_id` + 两份计划 md5 + 合并写入授权表 + 用户授权原话）；第 10 步 `--deps` 改为**同时挂两个施工任务**，开工闸改认审批清单。C-01：指纹口径从「raw_text 前 60 字 + sha256 前 8 位」改为 **`requirement_digest`（raw_text + 全部追加/勘误/最终基线小节的规范化全文摘要）+ `requirement_revision`**，双字段校验；用户改口径必须 append 修订登记、revision +1、旧 GO 立即作废；HANDOFF 卡新增 `dispatch_id`，上游报告按卡上 `artifact` 定位，「轮次最大」只作兜底且须写明理由。起因：实测某 Run 的 `00-requirement.md` 在 raw_text 之后堆了 7 个追加/勘误小节、最终基线在第 132 行，改口径对前 60 字毫无影响 |

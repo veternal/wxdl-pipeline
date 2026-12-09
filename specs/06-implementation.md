@@ -8,7 +8,7 @@
 
 > **路径基准（全篇通用）**：本 spec 里所有 `specs/xx.md` 都指 **wxdl-pipeline 技能目录下的同名文件**（与你手上这份 spec 同目录，绝对路径形如 `C:\Users\cheng.qun\.agents\skills\wxdl-pipeline\specs\` 或对应 bot 副本的 `...\skills\wxdl-pipeline\specs\`），**不是你 cwd（三仓之一）下的 `specs/`**——那里没有这些文件。凡看到 `specs/` 前缀按此理解，不要因为找不到就去别处搜或自己造。`RUN_DIR/xx.md` 则一律指解析出的产物目录。
 
-**输入（行动清单类，不读上游全文）**：① 施工计划 **全文必读**——后端工位读 `RUN_DIR/05-development-plan-backend.md`、前端工位读 `RUN_DIR/05-development-plan-frontend.md`，逐项改动清单就是施工图本身，卡装不下 `file:line` 表；② 架构产物的 `## HANDOFF` 卡（`RUN_DIR/04-architecture-design.md` 末尾，含 ADR 编号、坑位、`downstream_must_read` 导航）；③ `specs/00-conventions.md`（L0 约定卡，定义）+ `RUN_DIR/00-decisions-hits.md`（DECISIONS 命中卡，指纹要对上）；④ 开工前 `git rev-parse HEAD` + `git status --short`。需求原话、访谈、验证/评审/产品报告**不再通读**——要追出处时按施工计划条目和 HANDOFF 卡里的 `source` 定点回查（需要时读 `RUN_DIR/00-requirement.md`）。**取证核心不能省**：只改哪个文件就实际读哪个文件，`file:line` 不可凭转述；但不要全仓扫描。
+**输入（行动清单类，不读上游全文）**：① 施工计划 **全文必读**——后端工位读 `RUN_DIR/05-development-plan-backend.md`、前端工位读 `RUN_DIR/05-development-plan-frontend.md`，逐项改动清单就是施工图本身，卡装不下 `file:line` 表；② **`RUN_DIR/05-approval-checklist.md`（审批清单，全篇必读）**——它给的是「本次到底允许写哪些绝对路径 / 分支 / 环境」和用户授权的原话，**与施工计划冲突时以清单为准**（清单是第 9.5 步汇合两份计划后的产物，计划是单工位视角）；③ 架构产物的 `## HANDOFF` 卡（`RUN_DIR/04-architecture-design.md` 末尾，含 ADR 编号、坑位、`downstream_must_read` 导航）；④ `specs/00-conventions.md`（L0 约定卡，定义）+ `RUN_DIR/00-decisions-hits.md`（DECISIONS 命中卡，`requirement_digest` 与 `requirement_revision` 都要对）；⑤ 开工前 `git rev-parse HEAD` + `git status --short --untracked-files=all`；⑥ **派工身份**：按 `specs/00-dispatch-identity.md` 抓手 2 核对 `taskId` / `dispatchId` / `worktree` / 本 spec md5。需求原话、访谈、验证/评审/产品报告**不再通读**——要追出处时按施工计划条目和 HANDOFF 卡里的 `source` 定点回查（需要时读 `RUN_DIR/00-requirement.md`）。**取证核心不能省**：只改哪个文件就实际读哪个文件，`file:line` 不可凭转述；但不要全仓扫描。
 
 **本阶段写两类位置，边界不同**：① `RUN_DIR/06-implementation-report.md`——实施报告，属本职交付，随时可写；② 白名单三仓的源码——按 §二/§三 的权限分级写。除这两类，其他一律不写。
 
@@ -20,10 +20,11 @@
 2. **只在白名单仓库 + 白名单分支写**（见 §二）；不碰 `C:\vueprojects` 陈旧副本，不从 master / origin/master 派生。
 3. **环境分级写权限**（用户 2026-12-09 定的规矩，见 §三）：DEV 可写可回退；STAGE 必须先问用户、拿到明确授权才写 / 回退；PROD 禁止一切写操作（读也仅限排查必需）。
 4. **不 commit、不 push、不 merge**：改动留在工作区，由用户自己核对 diff 后提交。这是提交闸的硬要求。
-5. **开工前先记回滚点**：报告头记下每个待改仓的 `git rev-parse HEAD` + `git status --short`，没记就不许动手。
+5. **开工前先记回滚点**：每个待改仓记下 `git rev-parse HEAD` + `git status --short --untracked-files=all` **全量原文**（存 `RUN_DIR/05-rollback-points.md`），没记就不许动手。只写"有未提交改动"不够——还原时没法区分哪些是你改的、哪些是用户原本就有的脏工作区，回退会连带覆盖用户的改动。
 6. **架构已定案的不重开论证**：ADR 编号、量化目标、例外项、发布顺序铁律照抄施工计划与架构文档；有异议写成"待用户裁决"，不自己改方案。
 7. **每条改动追得到出处**：能指回施工计划的具体条目 + 架构 ADR 编号或产品验收项，不凭感觉改。
 8. **门禁必须在「改了代码的那个目录」里跑，且要能证明"真执行了"**：你的 cwd 是 Orca 分配的隔离 worktree（形如 `C:\Users\<user>\orca\workspaces\<repo>\<worker名>`），而 §二 白名单是绝对路径 `C:\wxdl\<repo>` —— **两者不是同一份代码**。改在哪个绝对路径，编译 / 测试就 `cd` 到同一个绝对路径再跑，不许在 cwd 里跑完就宣告通过。踩这条的后果不是"报错"，是**真的 `BUILD SUCCESS`**（编译的是没被你改过的基线），然后你拿着假绿灯宣告 `IMPL_DONE`。同一类假绿灯还有另一半：仓里默认 `maven.test.skip=true` 时，`mvn test` 会**跳过全部用例仍然 SUCCESS**。两半的判定与自证见 §四「门禁在哪个目录跑」与「测试闸的第二种假绿灯」。
+9. **写权限在平台侧不存在，"可写"只在你能自证的范围里成立**（v1.3.8，评审 D-01）：`orca orchestration worker-start` 的 18 个参数里**没有任何权限参数**，`bot.json` 也**没有工具白名单** —— 平台拦不住越权，你的"可写"只靠本 spec 的边界。所以：① 写任何东西前先做 §三 的「写前自检」三条断言，缺一条不许写；② 报告里**不许**写"已隔离 / 权限已收紧 / 只读已验证"，`isolation` 现阶段只能写 `not-achieved: 读写共用 bot=dev-backend folder=a89dd90b-…`（05 与本工位是同一个身份、同一个工作区）；③ 权限询问凡是超出审批清单授权范围的，协调者会 `deny`，你收到拒绝就停手回报，不要绕路重试。
 
 一句话记住：**第 9 步出图纸，这一步按图纸盖房；盖完不锁门，钥匙交用户。**
 
@@ -53,11 +54,31 @@
 - PROD 连写操作都不发起，包括"顺手改个配置""临时灌一条数据"。只读排查可以，但要写明用途。
 - 环境判断以实际连接目标为准，不靠目录名猜。DEV / STAGE 的库以 Orca 已配 MCP（`mysql-dev-copy` / `mysql-stage-rds`）为准，连之前先核对库名。
 
+### 写前自检（v1.3.8，D-01 的落地动作；三步缺一步不许写）
+
+进任何仓、改任何文件之前，在**准备写的那个绝对路径**里跑：
+
+```bash
+cd /d C:\wxdl\<repo>              # cmd；PowerShell 用 Set-Location；Git Bash 用 cd /c/wxdl/<repo>
+git rev-parse --show-toplevel     # 断言 1
+git rev-parse --abbrev-ref HEAD   # 断言 2
+```
+
+| # | 断言 | 通过条件 | 不过怎么办 |
+|---|---|---|---|
+| 1 | 写在哪 | `--show-toplevel` 输出 = `C:\wxdl\<repo>`；**不许是 `orca\workspaces\...`** | 停手回报"派到的工作区不在白名单路径上" |
+| 2 | 写在哪个分支 | `--abbrev-ref HEAD` 与 §二 白名单该仓的分支逐字一致（注意中划线/下划线：`bestv-dragon-web` 是 `develop-1.5`） | 不自己切分支，回报并等指令 |
+| 3 | 这条改动在不在册 | 该仓在施工计划 §1「本次改哪几个仓」里，且这条改动能指回改动清单某一行 | 停手回报"计划里没有这条改动"，不许顺手改 |
+
+写库前的同类自检：连的是 `mysql-dev-copy`（DEV）还是 `mysql-stage-rds`（STAGE），**按实际连接目标判**；STAGE 且本次没拿到用户对本操作的明确授权 → 不写；PROD 一律不发起。
+
+三条断言的结果**原文贴进报告**（`pre_write_check: path=<...> branch=<...> planned=yes`）。
+
 ## 四、四道门禁（字段 schema：触发 / 通过标准 / 失败动作 / 执行人）
 
 | 门禁 | 触发时机 | 通过标准 | 失败动作 | 执行人 |
 |---|---|---|---|---|
-| **开工闸** | 派实施 worker 前 | 用户已确认本工位的施工计划（`RUN_DIR/05-development-plan-backend.md` 或 `-frontend.md`）；每个待改仓报告头记下开工前 `git rev-parse HEAD` + `git status --short` | 不满足就不派工 | 用户（确认）+ bot（记录） |
+| **开工闸** | 派实施 worker 前 | 三样齐：① `RUN_DIR/05-approval-checklist.md` 存在，且 `blockers: 无`、`用户授权: granted`；② 该清单「合并后的写入授权」表与本工位 `05-development-plan-*.md` §1 逐条对得上、机读结论 `can_start_dev=yes`；③ 每个待改仓的开工前 `git rev-parse HEAD` + `git status --short --untracked-files=all` **全量原文**已存进 `RUN_DIR/05-rollback-points.md` | 缺任何一样就不派工；清单缺失 / `blockers` 非空 / 未授权 / 授权范围与计划不符 → 停手回报，不许"先开工再补审批" | 用户（授权）+ bot（记录） |
 | **编译闸** | 每改完一个仓 | **先 `cd` 到该仓白名单绝对路径**（`C:\wxdl\<repo>`，不是你的 cwd），跑后端 `mvn -q compile` / 前端 `npm run build`（前端两个仓各自跑，见下方表格）退出码 0；且 `cd` 后 `git status --short` **能看到本次改的文件**（见下方「门禁在哪个目录跑」） | 停手，贴**实际执行目录 + 完整命令 + 错误原文**，不进下一个仓 | bot |
 | **测试闸** | 编译通过后 | 在**同一目录**（同一绝对路径）跑，**只对本次改动负责、不为全仓存量买单**（判据见 §四「测试闸判什么」）：① 覆盖本次改动的用例必须真跑，`Tests run: N`（N > 0）且 `Failures = 0`、`Errors = 0`；② 跑了更大范围就要与 `RUN_DIR/06-baseline-test-failures.md` 逐条对比，**新增失败必须为 0**；③ 仓里默认 `maven.test.skip=true` 时必须显式打开（`-Dmaven.test.skip=false` 或仓内 CI profile），否则跳过全部用例仍 BUILD SUCCESS；前端回归用例全过（编号来自施工计划 §5，**照抄、不自造**）；前端仓若有测试脚本（如 `bestv-dragon-web` 的 `test = vitest run`），按同样两条判据走，基线落 `RUN_DIR/06-baseline-test-failures-frontend.md`，仓无 test 脚本则判据①不适用、构建即其全部门禁 | 停手，产出失败清单（用例 + 现象 + 猜测 + 实际执行目录）；`Tests run: 0` / `Tests are skipped` / 无 `Tests run` 行 **按未过处理**；**存量失败不算本工位的失败，但必须列进报告并标「非本次引入」** | bot 跑，**用户本机复核** |
 | **提交闸** | 全部通过后 | **不 commit、不 push**；产出 diff 清单 + 改动文件列表 + 回滚点 | — | 用户自己 commit / push |
@@ -175,6 +196,8 @@ PATH 无 `mvn` 时用仓内 `mvnw`（cmd: `.\mvnw.cmd`、bash: `./mvnw`）或已
 - 每个白名单仓的改动都能追到施工计划条目 + 架构 ADR / 产品验收项。
 - 编译闸、测试闸逐仓通过（或明确列出失败项），报告里贴出**执行目录绝对路径 + 完整命令 + `git status --short` 输出 + 退出码 + 测试统计行原文（`Tests run: N`，N > 0）**；测试闸还须满足「覆盖本次改动的用例 `Failures = Errors = 0`」与「相对基线无新增失败」，存量失败单独成表并标「非本次引入」。缺「执行目录」、`git status` 里看不到自己改的文件、N = 0、相关用例有失败、或出现基线之外的 `类名#方法名`，均按**门禁未过**计。
 - 新增 / 修改的测试文件若被版本库忽略（`git check-ignore -v <文件>` 有输出），报告中写明「**仅本地存在、不随 commit 交付**」及原因，不要写成"已交付测试"；只有用户明确要求时才 `git add -f`。
+- **身份与权限四行齐**（v1.3.8）：报告必须原样包含 `platform_permission_param: none`、`isolation: <achieved | not-achieved: …>`、`guard_actions: deny=<n> approve=<n>`、`identity_check: task=<id> dispatch=<id> worktree=<...> spec_md5=<...>`。缺任一行按"未证明在授权范围内"计；写 `isolation: achieved` 而实际读写共用同一 bot/folder 视为伪造。
+- **写前自检原文**：`pre_write_check: path=… branch=… planned=yes` 三条断言的结果逐仓贴出，缺一仓按该仓门禁未过计。
 - 红线一条没破：白名单外没写、STAGE 没经授权没写、PROD 零写、没 commit、没 push、开工前记了回滚点。
 - 产出 diff 清单 + 改动文件列表 + 每个仓的开工 HEAD，交用户验收。
 
@@ -183,7 +206,9 @@ PATH 无 `mvn` 时用仓内 `mvnw`（cmd: `.\mvnw.cmd`、bash: `./mvnw`）或已
 **实施报告写到 `RUN_DIR/06-implementation-report.md`**（不要写到技能目录，也不要覆盖施工计划）。文档末尾给一句机读结论，格式：
 
 ```
-IMPL_DONE | repos=<改动仓库数> | gates=<通过的门禁数> | rollback_points=<记录的回滚点数> | uncommitted=yes
+IMPL_DONE | approval=<AP-id> | repos=<改动仓库数> | gates=<通过的门禁数> | rollback_points=<记录的回滚点数> | uncommitted=yes
 ```
+
+`approval` 填 `RUN_DIR/05-approval-checklist.md` 的 `approval_id`；填不出来说明这次没有审批清单放行，**报告无效**，不要用"用户口头说过可以"代替。
 
 **报告末尾（机读结论之后）必须附 `## HANDOFF` 块**，格式照抄 `specs/00-handoff-template.md`（单一来源，不另定义 schema）；`verdict` 填 IMPL_DONE，`inherited_constraints` 带本轮实际写入的 file:line，`pitfalls` 写本次实施真遇到的坑（若没遇到就写"本次无新增坑"并说明原因，不套通用模板）。

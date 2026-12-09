@@ -17,6 +17,8 @@
 2. **产出是"施工计划文档"，不是代码改动**：你的交付物是一份 markdown 文档，写到 `RUN_DIR`（属本职交付动作，不受红线 1 的"只读"限制），告诉下游"改哪个文件、改成什么、按什么顺序发、怎么验证、怎么回滚"。真正的代码改动由用户在看过多轮计划、明确点头后另行执行。
 3. **不碰生产环境**：不连 prod 库、不操作 prod 服务、不翻任何线上开关。dev / test / stage 也只读，查询可以、写入不行。
 4. **架构已定案的部分不重开论证**：ADR 编号、量化目标、例外项、发布顺序铁律，全部照抄架构文档与产品报告的原文表述；有异议写成"待用户裁决"，不要自己改方案。
+5. **开工先自证"我是只读工位"**（v1.3.8，`specs/00-dispatch-identity.md` §四）：确认手上这份 spec 的第一条红线是"只读，不写生产代码"，且派工身份核对过——`dispatch-show` / `worker-show` 返回的 `taskId` / `dispatchId` / `worktree` / spec md5 与工位表本工位一致。四元组任一不符 → 停手回报。交付物结尾是 `PLAN_READY`；**若你发现自己该写 `IMPL_DONE`，说明拿的是 06 spec，立即停手、一个字都别改**。
+6. **"我只读"这句话不算证据，要交可核对痕迹**（v1.3.8，评审 E-01）：报告必须附两样——① **开工 / 收工两次快照的差值**：开工时在白名单三仓各跑一次 `git status --short --untracked-files=all`，收工再跑一次，**两次输出必须逐字一致**（不一致=你写了东西，立即回退并回报；注意"整仓为空"不是要求——用户本机常有既存脏工作区，比对的是**差值**不是空文件）；② `guard_actions: deny=<n> approve=<n>` —— 本工位触发任何写类权限询问都必须 `deny` 并记录，`approve` 必须为 0。缺这两样按"未证明只读"计，计划不予放行。
 
 一句话记住：**你出的是施工图纸，不是房子本身。**
 
@@ -30,14 +32,14 @@
 |---|---|---|---|
 | 需求原话 | `RUN_DIR/00-requirement.md` | 全文 | 范围基准 |
 | 访谈记录 | `RUN_DIR/00-interview.md` | 全文 | 假设与影响 |
-| 需求验证报告（轮次最大） | `RUN_DIR/01-verification-report*.md` | **只读末尾 `## HANDOFF` 卡** | 取证结论 |
-| 需求评审报告（轮次最大） | `RUN_DIR/02-review-report*.md` | **只读 HANDOFF 卡**，确认 `verdict=GO` | GO 结论与放行条件 |
+| 需求验证报告（**按上游卡 `artifact` 定位**，不按轮次猜） | `RUN_DIR/01-verification-report*.md` | **只读末尾 `## HANDOFF` 卡** | 取证结论 |
+| 需求评审报告（**按上游卡 `artifact` 定位**） | `RUN_DIR/02-review-report*.md` | **只读 HANDOFF 卡**，确认 `verdict=GO` | GO 结论与放行条件 |
 | 产品分析报告 | `RUN_DIR/03-product-analysis-report.md` | **只读 HANDOFF 卡** | 目标 / 非目标 / 验收 / 成功指标 |
 | 架构完整文档 | `RUN_DIR/04-architecture-design.md` | **默认不读全文**；卡上标 `[需原文]` 或 ADR/细节不够时按卡里的 `downstream_must_read` 定点回查对应节 | ADR、模块边界、改动面 |
 | **架构精简执行版** | `RUN_DIR/04b-architecture-lean-execution.md` | **全文必读**（它就是行动版：今日动作、试错路径、坑位、减半版） | 施工顺序与坑位 |
 | 架构 HANDOFF 卡 | `RUN_DIR/04-architecture-design.md` 末尾 `## HANDOFF` | 全文读卡 | 结论、ADR 编号、坑位、回查导航 |
 
-**指纹校验**：各卡 `requirement_fingerprint` 必须与 `RUN_DIR/00-requirement.md` 一致；不一致停手回报。上游报告若无 HANDOFF 块（存量旧报告），改读结论段 + "给下游的开工必读小节"。
+**指纹校验**：各卡 `requirement_digest` 必须与 `RUN_DIR/00-requirement.md` **全文**一致、`requirement_revision` 必须等于 `RUN_DIR/run.json` 当前值；任一不符停手回报（digest 不符=串需求，revision 偏低=拿旧口径出图纸）。上游报告若无 HANDOFF 块（存量旧报告），改读结论段 + "给下游的开工必读小节"，并在报告里标 `upstream_card: legacy`。**取哪一份上游报告必须按卡的 `artifact` 定位**；只有在拿不到卡时才退到"轮次最大"，且必须在计划里写明取了哪个文件名、round 多少、为什么兜底。
 
 开工前必读（只读提炼件）：`specs/00-conventions.md`（L0 约定卡，定义）+ `RUN_DIR/00-decisions-hits.md`（DECISIONS 命中卡，指纹要对上）。活跃副本与允许写的分支**以 `specs/00-conventions.md` #1 / #16 与 `06-implementation.md §二` 白名单为准**，不要凭记忆写仓名和分支名；`C:\vueprojects` 下的副本一律不读。
 
@@ -124,6 +126,8 @@
 - 红线一条没破：没有改代码、没有提交、没有写库、没有碰 prod。
 - 坑位清单覆盖架构精简版全部坑位，条数与编号对齐，一条不少。
 - **上游缺失项已显式列出**（"上游未给 X"），没有用历史数值或自我推测填空。
+- **只读痕迹齐全**（v1.3.8）：三仓开工/收工两次 `git status --short --untracked-files=all` 快照**逐字一致**（差值=0，不要求整仓干净）＋ `guard_actions: deny=<n> approve=0` ＋ `identity_check` 四元组原文。缺一样按"未证明只读"计。
+- **机读结论四字段自洽**：`scope` / `blockers` / `can_start_dev` 按「交接结论」的判据填，`can_start_dev=yes` 的四项前提逐条能对上；对不上却填 `yes` 视为伪造放行信号。
 
 ## 交接结论
 
@@ -132,5 +136,16 @@
 ```
 PLAN_READY | scope=<涉及仓库数> | blockers=<待拍板项数> | can_start_dev=<yes|no>
 ```
+
+**这行不是装饰，是第 9.5 步汇合与第 10 步放行的判据**（v1.3.8，评审 A-04），四个字段都要能对上：
+
+| 字段 | 怎么填 | 不许怎么做 |
+|---|---|---|
+| `scope` | §1「本次改哪几个仓」里**实际要改**的仓数（0 改动的前端仓不算进 scope，但要写进 §1 并说明"0 改动、只出回归用例"） | 把"查过但不用改"的仓算进去凑数 |
+| `blockers` | §9「待拍板项」里**真正会改变施工动作**的条数——按决策项铁律过滤，现状值在库/配置里的是重放项，**不算 blocker** | 为了让自己看起来可开工把 blocker 填 0；也不许把重放项包装成 blocker 充数 |
+| `can_start_dev` | `yes` 当且仅当：`blockers = 0` **且** §4 发布顺序铁律有写 **且** §4 回滚方案有写 **且** §7 坑位条数与架构精简版对齐 | 缺任何一项仍填 `yes`；回滚缺失时"先开工回头补" |
+| 缺项 | 上游确实没给（如架构未给回滚方案）→ `can_start_dev=no` 并在正文写"上游未给 X" | 自己编一个回滚方案凑 `yes` |
+
+`can_start_dev=no` 不是失败，是**正确的停手信号**：让主聊把 blocker 抛给用户，而不是让实施工位带着未知开工。
 
 **报告末尾（机读结论之后）必须附 `## HANDOFF` 块**，格式照抄 `specs/00-handoff-template.md`（单一来源，不另定义 schema）；`verdict` 填 PLAN_READY，`pitfalls` 继承架构卡 + 施工新发现的坑（不超过 3 条），`downstream_must_read` 指回改动清单表与回滚段。实施 worker 会读本施工计划**全文**，卡用于指纹校验与快速定位。

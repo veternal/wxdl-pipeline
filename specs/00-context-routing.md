@@ -66,7 +66,7 @@
 | 卡 | 文件 | 作用 | 生命周期 | 与原文关系 |
 |---|---|---|---|---|
 | **L0 常驻约定卡** | `00-conventions.md` | 从 `AGENT.MD` + 三仓 `AGENTS.md` 提炼 16 条硬约定，每条带 `source: file:line` | 换需求或原文更新后重提炼并升版本 | **提炼件**，冲突以原文为准，立即停手回报 |
-| **L0 DECISIONS 命中卡** | 模板 `00-decisions-hits-template.md`（定义）+ 数据 `RUN_DIR/00-decisions-hits.md`（产物） | 第 0 步用本次需求关键词一次性检索 1889 行 `DECISIONS.md`，落盘命中条目 + 落地状态 + 行号 | 每次需求**覆盖重写**，下游校验 `requirement_fingerprint` | 禁止通读原文；关键词从 `RUN_DIR/00-requirement.md` 的 `raw_text` 提取，不套固定词表 |
+| **L0 DECISIONS 命中卡** | 模板 `00-decisions-hits-template.md`（定义）+ 数据 `RUN_DIR/00-decisions-hits.md`（产物） | 第 0 步用本次需求关键词一次性检索 1889 行 `DECISIONS.md`，落盘命中条目 + 落地状态 + 行号 | 每次需求**覆盖重写**，下游校验 `requirement_digest` + `requirement_revision` | 禁止通读原文；关键词从 `RUN_DIR/00-requirement.md` 取（raw_text 与追加定案都算），不套固定词表 |
 | **L1 HANDOFF 模板** | `00-handoff-template.md` | 统一六份报告末尾的 `## HANDOFF` 块格式 | 每轮随报告产出 | schema 单一来源，各 spec 只引用 |
 
 ### DECISIONS 命中卡的处理规则
@@ -90,7 +90,9 @@
 | `stage` | `01-requirement / 02-review / 03-product / 04-architecture / 05-development-plan / 06-implementation` | 标明阶段 |
 | `round` | 轮次号，无轮次写 1 | 配合 NO-GO 打回的多轮 |
 | `verdict` | 枚举：`GO / NO-GO / READY / DONE / PLAN_READY / IMPL_DONE` | 下游分支判断 + 05/06 拿错探针（`PLAN_READY`=拿错、`IMPL_DONE`=对） |
-| `requirement_fingerprint` | `00-requirement.md` raw_text 前 60 字 + sha256 前 8 位 | 防止旧卡办新事，下游校验 |
+| `requirement_digest` | `00-requirement.md` **规范化全文** sha256 前 8 位（含 raw_text 与全部追加/勘误/修订/最终基线小节，算法见 `00-run-dir.md` §三） | 防串需求；v1.3.8 起替代"raw_text 前 60 字"的旧指纹 |
+| `requirement_revision` | `rev N`，取自 `00-requirement.md`「修订登记」最后一行 | 防旧口径办新事；用户改过口径就必须换 revision |
+| `dispatch_id` | 产出本报告的 platform Dispatch ID，非 worker 产出写 `none` | 把"结论"锚到"哪次派工"，不靠 worker 自称角色 |
 | `inherited_constraints` | 3–8 条，每条带 `source`；不许写「经验判断」 | 结论继承的载体 |
 | `open_questions` | 问题 + `impact_if_wrong` + 是否阻塞下游 | 待用户拍板项 |
 | `pitfalls` | **恰好 3 条**，本轮具体坑，带卡死信号/绕行动作/出处 | 继承架构阶段 3 坑时可复用，但 source 标清 |
@@ -126,7 +128,7 @@ v1.3.0 之前，技能定义和运行时产物混在同一个 `specs/` 目录（
 
 **目录**：`C:\wxdl\.pipeline\CURRENT`（单行指针）+ `C:\wxdl\.pipeline\<YYYY-MM-DD>-<slug>\`（一次 Run 一个）。
 
-**解析**：读 CURRENT → 拼出 `RUN_DIR` → 校验 `run.json` 的 `requirement_fingerprint`；任一不成立就停手回报，不自己找目录、不退回技能目录写产物。完整规则见 `specs/00-run-dir.md`（单一来源，本节不复述）。
+**解析**：读 CURRENT → 拼出 `RUN_DIR` → 校验 `run.json` 的 `requirement_digest` 与 `requirement_revision`（**两者都要对**：digest 防串需求、revision 防用旧口径办新事）；任一不成立就停手回报，不自己找目录、不退回技能目录写产物。完整规则见 `specs/00-run-dir.md`（单一来源，本节不复述）。
 
 **边界判定**（最容易改错的地方）：同一个 `specs/` 前缀有两种含义——
 
@@ -162,7 +164,8 @@ v1.3.0 之前，技能定义和运行时产物混在同一个 `specs/` 目录（
 |---|---|
 | 存量旧报告没有 HANDOFF 块 | 下游改读该报告的**结论段 + 「给下游的开工必读小节」**，不强制回头补卡 |
 | 卡缺失（02 评审检查项） | 记 `medium` |
-| `requirement_fingerprint` 不符 | 记 `high`，下游停手 |
+| `requirement_digest` 不符 / `requirement_revision` 低于目录 | 记 `high`，下游停手 |
+| 上游卡只有旧 `requirement_fingerprint` | 记 `low`，结论可继承但须回原文复核一次（见模板 §兼容） |
 | `downstream_must_read` 为空 | 记 `low` |
 
 ---
@@ -210,5 +213,16 @@ v1.3.0 之前，技能定义和运行时产物混在同一个 `specs/` 目录（
 | `05-development.md` | 输入表全部改 `RUN_DIR/`；产物按工位分 `-backend` / `-frontend`；红线 2 补写 RUN_DIR 是本职 |
 | `06-implementation.md` | 加 RUN_DIR 解析；输入按工位分 `-backend` / `-frontend`；报告固定为 `06-implementation-report.md`；写明"两类可写位置、边界不同" |
 | `00-context-routing.md`（本文件） | 新增第 7 节「产物落盘」；第 3/4 节路径标注；原 7–10 节顺延为 8–11 |
+
+### v1.3.8 变更（派工身份与权限核对 + 指纹口径）
+
+| 文件 | 改动 |
+|---|---|
+| `specs/00-dispatch-identity.md` | **新增**：派工身份与写权限核对的单一来源——平台实测事实（`worker-start` 无权限参数、`bot.json` 无工具白名单）+ 三个抓手（权限询问 deny / 四元组核对 / 写前路径自检）+ 报告必写的四行原文 |
+| `SKILL.md` | 工位表加「读写」列并点明"不是权限是约定"；新增派工身份核对节；**新增第 9.5 步「汇合双计划 + 审批清单」**；第 10 步 `--deps` 挂两个施工任务、开工闸改认审批清单；第 0 步新增「需求口径变了怎么办」（修订登记 / revision+digest / 旧 GO 作废）；硬性约束补四条 |
+| `specs/00-run-dir.md` | §三 解析改为 `requirement_digest` + `requirement_revision` **双校验**，新增 digest 精确算法与修订登记规则、旧 `requirement_fingerprint` 兼容说明 |
+| `specs/00-handoff-template.md` | 卡字段换为 `requirement_digest` / `requirement_revision` / `dispatch_id`；新增旧卡兼容表与「按 artifact 配对，不按轮次猜」规则 |
+| `specs/00-decisions-hits-template.md` | 元信息换 `requirement_digest` + `requirement_revision`；改口径后必须重检索 |
+| `specs/01/02/03/04/05-development.md` | 全部校验点从"指纹"改为"digest + revision"；05 新增红线 5/6（只读自证、快照差值）与机读结论四字段判据；06 新增红线 9、§三 写前自检、开工闸三条件、完成判据四行、机读结论 `approval=` |
 
 副本同步范围：6 个 bot × 3 处目录（`skills/`、`.agents/skills/`、`.claude/skills/`）共 18 份，md5 一致。GitHub 仓库 `wxdl-pipeline-repo`，v1.2.1 commit `e8aad0e`，tag `v1.2.1`；v1.3.0 另打 tag。改完技能需**完全退出 Orca（含托盘）重进**才刷新缓存。
