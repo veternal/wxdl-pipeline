@@ -1,7 +1,7 @@
 ---
 name: wxdl-pipeline
 description: 文心雕龙研发流水线技能（用户提供需求→S0 分层访谈→需求验证→需求评审→NO-GO 打回重做→再评审，最多 3 轮→GO 后产品分析→架构设计→开发施工计划→用户确认图纸后实施落地）。当用户说"跑文心雕龙流水线 / 启动 wxdl 流水线 / 验证这个需求 / 走一遍需求验证 / 进入开发 / 开始实施"时触发。需求一律由用户现场提供、不内置；开工必读改为**三层按需加载**：第 0/1/2 阶段（访谈/验证/评审，证据链不可压缩）第一时间读工作区总纲 C:\wxdl\AGENT.MD（单数 AGENT.MD，不是 AGENTS.md）再读三个仓库 AGENTS.md 与 DECISIONS.md、参考 gitnexus、查数据库先确认 MCP；第 3–6 阶段（产品/架构/施工/实施，结论继承）只读 L0 约定卡 specs/00-conventions.md + DECISIONS 命中卡 RUN_DIR/00-decisions-hits.md + 上游报告末尾的 HANDOFF 卡，按需回原文；所有阶段 GitNexus 实测/库实测/目标文件行号核对不省。**技能目录只放定义，所有产物写 RUN_DIR（C:\wxdl\.pipeline\<run-dir-name>\，解析规则见 specs/00-run-dir.md）**。再用 requirements-design 的 S0 分层访谈（15 问上限）跟用户把需求问清楚，用 Orca orchestration 命令建任务、派 worker 查库查代码验证需求能不能成立，评审不通过就把意见发回需求分析师重做，GO 后依次派产品经理做产品分析、架构师做架构设计、后端架构师与前端开发并行出开发施工计划；用户确认施工计划后，第 10 步按白名单派实施 worker 真写代码，走编译/测试/提交门禁、记回滚点。第 1–9 步只读；第 10 步按白名单可写，环境分级：DEV 可写可回退、STAGE 先问用户授权再写/回退、PROD 禁止一切写操作；不 commit、不 push、不碰 prod。
-version: 1.3.4
+version: 1.3.6
 ---
 
 # wxdl-pipeline — 文心雕龙需求验证闭环
@@ -18,9 +18,22 @@ version: 1.3.4
 2. 用户只说了触发词、没给需求 → **开工前先问一句**："这次要验证的需求是什么？请把原文贴出来。" 拿到之前不建 Run、不派工。
 3. 用户说"跟上次一样" → 仍要把上次需求原文确认一遍并落盘，不能自己脑补。
 
+### 技能根目录在哪（先读这一节，否则后面所有 `specs/xx.md` 都找不到）
+
+**全篇所有 `specs/xx.md` 都是相对「技能根目录」的路径**，不是 cwd、不是 `RUN_DIR`、不是任何仓库根目录。技能根目录有两个等价入口（目录联接，同一份文件，任选其一）：
+
+```
+C:\Users\cheng.qun\.agents\skills\wxdl-pipeline\      ← 源
+C:\Users\cheng.qun\.claude\skills\wxdl-pipeline\      ← 目录联接，内容同上
+```
+
+读 spec 前先确认 `specs\` 子目录在不在（`ls <技能根目录>\specs\`）。两处都没有就**停手回报「技能文件缺失」**，不许凭记忆或猜测补内容——猜出来的规则和没有规则一样危险。
+
+> **worker 特别注意**：你的 cwd 是 Orca 分配的隔离 worktree（形如 `C:\Users\<user>\orca\workspaces\<repo>\<worker名>`），那是**仓库的一份检出，里面永远没有 `specs\`**。在 cwd 里 `Glob **/06-implementation.md` 必然搜不到，这不是 skill 没加载，是你搜错了地方——按上面两个路径去读。
+
 ### 落到哪里（关键）
 
-**产物不写进技能目录。** 技能目录 `~/.agents/skills/wxdl-pipeline/` 只放定义（`SKILL.md` + `specs/00-*` 机制卡 + `specs/0N-*` worker 说明书）；一轮 Run 的所有产物写在 `RUN_DIR` 下。`RUN_DIR` 的解析规则、目录结构、写入边界见 `specs/00-run-dir.md`（单一来源）。
+**产物不写进技能目录。** 技能目录 `C:\Users\cheng.qun\.agents\skills\wxdl-pipeline\` 只放定义（`SKILL.md` + `specs/00-*` 机制卡 + `specs/0N-*` worker 说明书）；一轮 Run 的所有产物写在 `RUN_DIR` 下。`RUN_DIR` 的解析规则、目录结构、写入边界见 `specs/00-run-dir.md`（单一来源）。
 
 先解析 `RUN_DIR`（读 `C:\wxdl\.pipeline\CURRENT` → 目录名 → 校验 `run.json` 的 `requirement_fingerprint`），再把需求原文**逐字**写进 `RUN_DIR/00-requirement.md`，作为本轮唯一基准。格式：
 
@@ -357,3 +370,5 @@ orca orchestration worker-start --environment local --task <实施后端> \
 | 1.3.2 | **补 `specs/` 路径基准声明（可执行性缺口）**：01–06 各在解析段后新增「路径基准（全篇通用）」段，明确 `specs/xx.md` 一律指 wxdl-pipeline 技能目录下同名文件（与派出的 spec 同目录），**不是 cwd（三仓之一）下的 `specs/`**，找不到即停手回报；`00-run-dir.md` 头部同步加一句基准声明。起因：19 处 `specs/*.md` 引用全为相对路径却无基准说明，而 worker 的 cwd 是具体仓库，`specs/` 在那里不存在；同文件内跨技能引用（`dev-team/agents/product-manager.md`）却是绝对路径，两种写法混用 |
 | 1.3.3 | **门禁执行目录写死（假绿灯缺口）**：`06-implementation.md` 红线新增第 8 条 + §四新增「门禁在哪个目录跑」——编译 / 测试闸必须**先 `cd` 到 §二 白名单绝对路径**（`C:\wxdl\<repo>`）再跑，**不许在 Orca 分配的隔离 worktree cwd 里跑**；给出 cmd / PowerShell / Git Bash 三种切目录写法（`cd /d` 只在 cmd 有效，bash 里用 `/c/...`）、**三个仓的路径与门禁命令对照表（后端 1 个 + 前端 2 个：`powerise-admin-web`、`bestv-dragon-web`，两个前端仓各自过门禁，不许只跑一个就说前端通过）**、mvn 缺失时的 fallback、两条自证（`git status --short` 能看到自己改的文件、产物 mtime 晚于最后改动）、报告必贴四样（执行目录 + 完整命令 + `git status` + 退出码），并把「改动落隔离 worktree 却按主副本 `file:line` 回报」列为不许做的事；§七 完成判据同步：缺执行目录按门禁未过计。起因：v1.3.2 试施工中 worker 改动写主副本、`cd` 未切就编译，编译的是隔离 worktree 里的干净基线——真 `BUILD SUCCESS`、自报 `IMPL_DONE`，复跑主副本才暴露 5 处编译错误。这是"假绿灯"而非"编译失败"，比后者危险 |
 | 1.3.4 | **测试闸假绿灯（G-04）+ 测试文件交付声明**：`06-implementation.md` §四新增「测试闸的第二种假绿灯」——`mvn test` 退出码 0 只说明构建成功，**不说明测试执行过**；根 POM 写 `<maven.test.skip>true</maven.test.skip>` 时（本地/打包默认跳过、另有 `ci` profile 打开）会跳过全部用例仍 `BUILD SUCCESS`。改法：先看 POM 是否默认 skip ⇒ 显式 `-Dmaven.test.skip=false` 或用仓内 CI profile；**通过标准是统计行 `Tests run: N` 且 N > 0**，出现 `Tests are skipped` / `No tests to run` / `Tests run: 0` / 无统计行一律按未过；只跑指定用例时加 `-Dsurefire.failIfNoSpecifiedTests=true`；并区分 `-DskipTests`（仍编译测试）与 `maven.test.skip=true`（连测试编译都跳），上游测试编译不过要照实回报、不许靠跳过藏起来。红线 8 同步扩为「跑对目录 + 证明真执行」。§七 完成判据加第 5 样证据（测试统计行原文）与新条款：测试文件被 `**/src/test/` 之类规则忽略时，报告须写明「仅本地存在、不随 commit 交付」，只有用户明确要求才 `git add -f`。起因：试施工中 12 个用例实际是手动带 `-Dmaven.test.skip=false` 才跑起来的；同时发现 `.gitignore:58` 把新单测整个挡在版本库外 |
+| 1.3.5 | **技能从未被 worker 加载（根本原因，比任何 spec 措辞都重要）**：实测 claude worker 的技能清单 = `~/.claude/skills` 的 35 个，其中**没有 `wxdl-pipeline`** —— 它只装在 `~/.agents/skills`（`orca skills installed` 把它标为 `Agent skills home`），而 claude agent 只读 `Claude Code home`（`~/.claude/skills`）。两次派工（`--name gate-audit` 无对应 bot 目录 / `--name dev-backend` 有 bot 目录）**均返回 `Unknown skill: wxdl-pipeline`**。⇒ v1.3.0–v1.3.4 四轮 spec 修改对 worker **一次都没生效**；此前所有产物都靠派工单人工手抄规则，而手抄的门禁口径恰好是旧的（无 `cd`、无 `Tests run`），这才是编译假绿灯的真实来源。修法：在 `C:\Users\cheng.qun\.claude\skills\wxdl-pipeline` 建**目录联接**指向 `C:\Users\cheng.qun\.agents\skills\wxdl-pipeline`（单一内容源，改一次两边都生效）；SKILL.md 新增「**技能根目录在哪**」一节，写死两个等价入口的绝对路径，并说明 worker 的 cwd 是隔离 worktree、里面永远没有 `specs\`（在 cwd 里 `Glob **/xx.md` 必然搜不到，是搜错地方而不是技能没加载）。配套口径：派工单**只给目标、不抄规则**，规则一律由 worker 读技能获取，杜绝两份规则漂移 |
+| 1.3.6 | **测试闸重新定义：只对本次改动负责，不为全仓存量买单**（用户定案 2026-12-09：存量测试异常一律不修）。`06-implementation.md` §四新增「测试闸判什么」一节 + 测试闸表格行改写 + §七 判据同步。判据两条：① 覆盖本次改动的用例必须真跑且 `Failures = Errors = 0`（`Tests run: N`，N > 0）；② 若跑了更大范围，须与 `RUN_DIR/06-baseline-test-failures.md` 基线逐条对比，**出现基线之外的 `类名#方法名` 即判红**。基线必须在**动手改之前**跑、条目精确到 `类名#方法名`；拿不到基线时用 `-pl <模块> -am -DskipTests install` 装上游 jar + `-pl <模块> -Pci test` 单模块跑，并在报告里声明「未覆盖上游模块测试」；存量失败单列成表并标「非本次引入」。**严禁**为让门禁变绿而删用例、注释断言、加 `@Disabled`、放宽断言或改别的模块测试（伪造门禁）；缩 `-Dtest` 范围允许但必须写明未覆盖多少。依据：本仓实测 `aigc-dc` 全模块 559 用例 / 9 failures / 26 errors（编辑器渲染、视频帧、模型策略、资产导入、WebP，与 VS2 路由无关），且 `aigc-system` 测试源码本身编译失败（`SystemUserManageServiceCreateTest:55` 的 `any()` 撞 `BaseMapper.insert(T)`/`insert(Collection<T>)` 重载）⇒「必须全绿」在真实仓永远不可达，旧判据会把每轮实施都判死 |
