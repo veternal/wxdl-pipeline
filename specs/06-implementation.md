@@ -91,7 +91,7 @@ git rev-parse --abbrev-ref HEAD   # 断言 2
 
 | 门禁 | 触发时机 | 通过标准 | 失败动作 | 执行人 |
 |---|---|---|---|---|
-| **开工闸** | 派实施 worker 前 | 三样齐：① `RUN_DIR/05-approval-checklist.md` 存在，且 `blockers: 无`、`用户授权: granted`；② 该清单「合并后的写入授权」表与本工位 `05-development-plan-*.md` §1 逐条对得上、机读结论 `can_start_dev=yes`；③ 每个待改仓的**完整回滚点六样**（红线 5：HEAD / 分支 / `status` 全量原文 / `git diff HEAD` 的 patch 文件 / `git stash create` 的 sha / 未跟踪文件归属）已存进 `RUN_DIR/05-rollback-points.md` 与 `<repo>.patch` | 缺任何一样就不派工；清单缺失 / `blockers` 非空 / 未授权 / 授权范围与计划不符 / 回滚点只有 HEAD 和 status → 停手回报，不许"先开工再补审批""先改再补回滚点" | 用户（授权）+ bot（记录） |
+| **开工闸** | 派实施 worker 前 | 三样齐：① `RUN_DIR/05-approval-checklist.md` 存在，且 `blockers: 无`、`用户授权: granted`、`gate_option: START-DEV`，**且 `gate-show --id <gate_id>` 能看到 resolution**（v1.3.13：认点击，不认"用户聊天里说过可以"）；② 该清单「合并后的写入授权」表与本工位 `05-development-plan-*.md` §1 逐条对得上、机读结论 `can_start_dev=yes`；③ 每个待改仓的**完整回滚点六样**（红线 5：HEAD / 分支 / `status` 全量原文 / `git diff HEAD` 的 patch 文件 / `git stash create` 的 sha / 未跟踪文件归属）已存进 `RUN_DIR/05-rollback-points.md` 与 `<repo>.patch` | 缺任何一样就不派工；清单缺失 / `blockers` 非空 / 未授权 / **闸门无 resolution 或 resolution ≠ START-DEV** / 授权范围与计划不符 / 回滚点只有 HEAD 和 status → 停手回报，不许"先开工再补审批""先改再补回滚点""先派工再补 resolve" | 用户（在 Orca 点闸门）+ bot（记录） |
 | **编译闸** | 每改完一个仓 | **先 `cd` 到该仓白名单绝对路径**（`C:\wxdl\<repo>`，不是你的 cwd），跑后端 `mvn -q compile` / 前端 `npm run build`（前端两个仓各自跑，见下方表格）退出码 0；且 `cd` 后 `git status --short` **能看到本次改的文件**（见下方「门禁在哪个目录跑」） | 停手，贴**实际执行目录 + 完整命令 + 错误原文**，不进下一个仓 | bot |
 | **测试闸** | 编译通过后 | 在**同一目录**（同一绝对路径）跑，**只对本次改动负责、不为全仓存量买单**（判据见 §四「测试闸判什么」）：① 覆盖本次改动的用例必须真跑，`Tests run: N`（N > 0）且 `Failures = 0`、`Errors = 0`；② 跑了更大范围就要与 `RUN_DIR/06-baseline-test-failures.md` 逐条对比，**新增失败必须为 0**；③ 仓里默认 `maven.test.skip=true` 时必须显式打开（`-Dmaven.test.skip=false` 或仓内 CI profile），否则跳过全部用例仍 BUILD SUCCESS；前端回归用例全过（编号来自施工计划 §5，**照抄、不自造**）；前端仓若有测试脚本（如 `bestv-dragon-web` 的 `test = vitest run`），按同样两条判据走，基线落 `RUN_DIR/06-baseline-test-failures-frontend.md`，仓无 test 脚本则判据①不适用、构建即其全部门禁 | 停手，产出失败清单（用例 + 现象 + 猜测 + 实际执行目录）；`Tests run: 0` / `Tests are skipped` / 无 `Tests run` 行 **按未过处理**；**存量失败不算本工位的失败，但必须列进报告并标「非本次引入」** | bot 跑，**用户本机复核** |
 | **提交闸** | 全部通过后 | **不 commit、不 push**；产出 diff 清单 + 改动文件列表 + 回滚点 | — | 用户自己 commit / push |
@@ -223,6 +223,6 @@ PATH 无 `mvn` 时用仓内 `mvnw`（cmd: `.\mvnw.cmd`、bash: `./mvnw`）或已
 IMPL_DONE | approval=<AP-id> | repos=<改动仓库数> | gates=<通过的门禁数> | rollback_points=<记录的回滚点数> | uncommitted=yes
 ```
 
-`approval` 填 `RUN_DIR/05-approval-checklist.md` 的 `approval_id`；填不出来说明这次没有审批清单放行，**报告无效**，不要用"用户口头说过可以"代替。
+`approval` 填 `RUN_DIR/05-approval-checklist.md` 的 `approval_id`，并同时给出该清单的 `gate_id` 与 `gate_option`（v1.3.13 起授权以平台闸门为准）；填不出来说明这次没有审批清单放行，**报告无效**，不要用"用户口头说过可以"代替。
 
 **报告末尾（机读结论之后）必须附 `## HANDOFF` 块**，格式照抄 `specs/00-handoff-template.md`（单一来源，不另定义 schema）；`verdict` 填 IMPL_DONE，`inherited_constraints` 带本轮实际写入的 file:line，`pitfalls` 写本次实施真遇到的坑（若没遇到就写"本次无新增坑"并说明原因，不套通用模板）。
