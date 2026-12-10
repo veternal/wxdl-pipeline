@@ -25,7 +25,7 @@ C:\wxdl\.pipeline\
     00-interview.md              ← S0 访谈记录
     00-decisions-hits.md         ← DECISIONS 命中卡（由 00-decisions-hits-template.md 复制填写）
     00-dispatch-log.md           ← 派工台账（append-only：dispatch_id / task / 工位 / 派工时间 / 参考时长 / 状态 / 收口时间）
-    00-gate-log.md               ← **三道人工闸门的唯一台账**（append-only，一行一道：gate_id / 装闸时间 / 锚定 task / 问题 / 选项 / resolution / 用户原话 / 点击时间）。S0 访谈后、架构后、开工前都写这里，不再散落在各阶段产物里
+    00-gate-log.md               ← **四道人工闸门的唯一台账**（append-only，一行一道：gate_id / 装闸时间 / 锚定 task / 问题 / 选项 / resolution / 用户原话 / 点击时间）。S0 访谈后、评审 GO 后、架构后、开工前都写这里，不再散落在各阶段产物里
     01-verification-report-r<N>.md
     02-review-report-r<N>.md
     03-product-analysis-report.md
