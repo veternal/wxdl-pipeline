@@ -217,7 +217,7 @@ PATH 无 `mvn` 时用仓内 `mvnw`（cmd: `.\mvnw.cmd`、bash: `./mvnw`）或已
 
 ## 八、交接结论
 
-**实施报告写到 `RUN_DIR/06-implementation-report.md`**（不要写到技能目录，也不要覆盖施工计划）。文档末尾给一句机读结论，格式：
+**实施报告写到 `RUN_DIR/06-implementation-report.md`**（不要写到技能目录，也不要覆盖施工计划）。落盘走 `specs/00-run-dir.md` §四.1 三步硬闸（打印 `RUN_DIR` 绝对路径 → 写前断言前缀 → 写后 `ls` 复核；报告与交付消息里的路径只能粘贴复核输出，不许手打）。文档末尾给一句机读结论，格式：
 
 ```
 IMPL_DONE | approval=<AP-id> | repos=<改动仓库数> | gates=<通过的门禁数> | rollback_points=<记录的回滚点数> | uncommitted=yes

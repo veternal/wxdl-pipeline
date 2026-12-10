@@ -1,6 +1,6 @@
 # wxdl-pipeline
 
-文心雕龙研发流水线技能，用于 Orca。当前版本 **v1.3.15**。
+文心雕龙研发流水线技能，用于 Orca。当前版本 **v1.3.16**。
 
 > **需求由用户提供，技能不内置任何具体需求。** 每次启动先把用户给的需求原话写到本轮 `RUN_DIR/00-requirement.md`，worker 读它；换需求不用改 spec——**spec 里不含任何具体需求的数值、表名、类名、用例编号**（v1.3.1 起）。
 
@@ -38,7 +38,7 @@
 | `SKILL.md` | 技能主文件：触发词、三仓库基线、启动流程、派工命令、硬性约束 |
 | `specs/00-conventions.md` | L0 常驻约定卡：从 AGENT.MD + 三仓 AGENTS.md 提炼的 16 条硬约定，每条带 `source:file:line` |
 | `specs/00-decisions-hits-template.md` | DECISIONS 命中卡**模板**（定义）。数据版是产物，写 `RUN_DIR/00-decisions-hits.md`：第 0 步一次检索落盘、全链路复用、指纹校验 |
-| `specs/00-run-dir.md` | 产物目录约定单一来源（v1.3.0 起）：定义/产物分离、`RUN_DIR` 结构、CURRENT + run.json 解析三步、写边界、历史相对引用声明 |
+| `specs/00-run-dir.md` | 产物目录约定单一来源（v1.3.0 起）：定义/产物分离、`RUN_DIR` 结构、CURRENT + run.json 解析三步、写边界、历史相对引用声明。**v1.3.16 新增 §四.1「落盘三步硬闸」+ §四.2 违规判定与处置**：`specs/` 只读、产物只写 `RUN_DIR`，写前打印绝对路径、写前断言前缀、写后 `ls` 复核；§六 把"`specs/` 指哪"从两种定义收敛成一种 |
 | `specs/00-handoff-template.md` | HANDOFF 交接卡统一模板（单一来源）：六份报告末尾必附，字段 schema 在这里 |
 | `specs/00-context-routing.md` | 开工必读分流规则总说明（v1.2.0 起）：为什么分流/怎么分/每阶段读什么/产物落盘/省在哪/踩过的坑，共 11 节。执行口径以 SKILL.md + 各 spec 输入段 + 00-handoff-template.md 为准 |
 | `specs/00-dispatch-identity.md` | 派工身份与写入权限核对机制卡（v1.3.8 新增，单一来源）：平台无权限参数的实测事实 + 三个抓手（权限询问 deny / 四元组核对 / 写前路径自检）+ 报告必写的三行（`platform_permission_param` / `guard_actions`（含 `available=yes/no`，v1.3.12） / `identity_check`；v1.3.10 删去取值恒定的 `isolation`）；**deny 有前置条件**——权限档位是会话级字段，`full-access` 时全程不弹询问、deny 无对象（v1.3.12 实测） |
@@ -49,7 +49,7 @@
 | `specs/05-development.md` | 开发施工计划 worker 的任务说明书（后端 + 前端并行；只读出图纸） |
 | `specs/06-implementation.md` | 实施 worker 的任务说明书（用户确认图纸后；按白名单可写 + 四道门禁 + 环境分级写权限） |
 
-> 本仓库**只放技能定义**（SKILL + README + 12 份 specs）。需求、访谈、报告、施工计划等运行时产物一律写 `RUN_DIR`（`C:\wxdl\.pipeline\<run-dir>\`），永不入库——旧报告含库地址与账号。历史报告里的 `specs/x.md` 相对引用，由各 Run 目录的 `README.md` 统一声明指向本目录同名文件。
+> 本仓库**只放技能定义**（SKILL + README + 12 份 specs）。需求、访谈、报告、施工计划等运行时产物一律写 `RUN_DIR`（`C:\wxdl\.pipeline\<run-dir>\`），永不入库——旧报告含库地址与账号。**v1.3.16 起口径唯一**：`specs/x.md` 只可能指本目录（只读定义）；引用产物一律写 `RUN_DIR/<文件名>` 或绝对路径。交付消息与 HANDOFF 卡 `artifact` 必须是复核过的绝对路径——裸文件名和 `specs/xxx` 视为未交付（2026-12-09 有架构师把 `04b` 真写进了本仓库 `specs/`，见 CHANGELOG v1.3.16）。
 
 ## 安装
 
@@ -75,6 +75,9 @@
 
 | 版本 | 改动 |
 |---|---|
+| v1.3.16 | **产物写错地方：从"文档里写了别写"改成"机械拦得住"**（owner 现场发现架构师把精简执行版报成 `…\.agents\skills\wxdl-pipeline\specs\04b-architecture-lean-execution.md`）。① 取证：2026-12-09 那轮架构师**真的用 Write 把 `04b` 写进了技能目录**（返回 `File created successfully at: …\skills\wxdl-pipeline\specs\04b-…`），共 5 个会话出现过该错路径；2026-12-10 本轮用对了 `C:\wxdl\.pipeline\2026-12-10-pmc-merge-gen-binding\04b-…` ⇒ 规则写对了、**执行没拦住**。② 根因是**同一句话两个定义**：`00-run-dir.md` §六 说「报告内 `specs/x.md` 指本 Run 目录」、`SKILL.md` 开头说「全篇 `specs/xx.md` 指技能根目录」——§六 重写为唯一口径（`specs/` = 只读定义；产物引用一律 `RUN_DIR/` 或绝对路径）。
+
+③ **新增 `00-run-dir.md` §四.1 落盘三步硬闸**：命令解析并打印 `RUN_DIR` 绝对路径 → 写前断言前缀（不满足不写）→ 写后 `ls` 复核 + 反向确认技能目录无同名文件；**交付消息里的路径只能粘贴输出原文**。④ 新增 §四.2 违规处置表：`filesModified` 前缀不对 = 交付无效（拷回 + 删除错误位置 + 记违规 + 重交路径说明）；定义区出现产物 = 污染；**协调者自己写坏一样判**。⑤ `00-handoff-template.md` 的 `artifact` 加硬口径：必须带 `RUN_DIR/` 前缀或绝对路径，裸名与 `specs/xxx` 视为未交付。⑥ 协调者收工核对：`worker-show`/`worker-read` 的 `filesModified` 逐条断言前缀。⑦ 六份 worker spec 全部引用三步硬闸（04 额外点名事故）。⑧ 硬性约束升级为可核对四条。**核查**：技能目录与 18 份副本零残留（全盘 `find` 无 `04b-architecture-lean-execution.md`） |
 | v1.3.15 | **补上闸门缺失的另一半：owner 眼前那张卡**。根因是 v1.3.13 / 1.3.14 的四道闸门只调了 `gate-create`，而它**只往 `decision_gates` 写一行、不发任何消息**——实测库里 6 条 gate 对应 `messages` 表 0 条，界面上没有卡片、没有按钮，`<验证>` 变 blocked 但 owner 什么都看不见，只能靠记忆回来点。① **新增第 1.5 步「建主事项」**：`orca bot item add` 建一个事项，一个 Run 只建一个，四道闸门都在它身上反复改 `Needs you`；写清实测铁律——**事项只有 bot 能在自己的 chat 里写**，外部终端 `bot item add/set` 一律报 `Only a bot writes items, from one of its own chats`（`list` / `show` 外部可读）。② **第 3 步改成五步模板**（`gate-create` 机器判据 → `item show` 拿 Version → `item set --status needs-you --comment-file --ask --option --recommended` 人可见 → 台账 → 停手），6.5 / 8.5 / 9.5 三道引用它换选项；四条硬规矩：两处问句必须同一句、`--ask` 一行 ≤140 字问号结尾、`--option` label 与 `--options` 逐字一致、`--recommended` 只在有明确推荐时给。③ **结果分支前插「先读事项再登记」**：`status` 还是 `needs_you` 就是没点（停手等），按钮 label 才是合法 `resolution`，comment 里的自由发挥只落原话栏。④ **派工四处都加 `--item`**：`worker-start --item` 会把事项自动转 `In progress`，漏了会一直挂 `Needs you`。⑤ **判据一条变两条**：`gate-list --status resolved` 有记录 **且** `item show` 已不是 `needs_you`；`05-approval-checklist.md` 新增 `item_number`，放行条件五样→六样。⑥ 两个实测坑写进文档：Windows 路径别塞 `--comment`（反斜杠会被吃掉，走 `--comment-file`）、每次 `item set` 必须带 `--expected-version`（否则静默覆盖别人的改动） |
 | v1.3.14 | **补第 4 道人工闸门：评审 GO 之后也要人点** + **修掉一个不存在的命令**。① 新增第 6.5 步「需求放行闸门」（`REQ-GO` / `REQ-BACK`）：评审 GO 后先建 `产品分析` 任务（闸门只能挂它、但不派工），装闸门、记台账、结束本轮等人点。② 新增第 6.6 步结果分支：`REQ-GO` → 派工；`REQ-BACK` 三分类回退（口径变了 → `revision`+1、旧 GO 与旧评审作废、回第 0.5 步／验证评审没做扎实 → 回第 5 步补一轮、再 GO 时新建 `产品分析-r<N>` + 新闸门／先不做 → 归档），REQ-BACK 时旧任务 `task-update --status failed --result cancelled` 标作废，连续 2 次停下来谈拆/等/换。③ 第 6 步 GO 分支改写（GO 只说明需求站得住，不等于可进产品分析）、第 7 步改为只派工不建任务。④ `02-review.md` 补约束：GO 不是放行，不得写"已放行"、不得催派工。⑤ **修正 v1.3.13 的致命引用**：`gate-show` 在当前 Orca 里不存在（只有 `gate-create` / `gate-resolve` / `gate-list`），4 处判据改为 `gate-list --task <锚定 taskId> --status resolved --json`；台账口径由"三道"改"四道" |
 | v1.3.13 | **人工闸门从 1 道补到 3 道：开发设计阶段也要人等点击**（需求侧靠点击确认，设计侧照同一思路）。① 新增第 8.5 步「设计放行闸门」（`DESIGN-GO` / `DESIGN-NO-GO`）：架构结论"可进开发"后**先建两个施工任务但不派工**，在 `<后端施工>` 上装 gate 停手等人点；NO-GO 三分类（方向不对 → 带用户反对点重派 `架构设计-r2`；口径变了 → `revision`+1、旧 GO 与旧架构全部作废、回第 0.5 步；先不做 → 归档），连续 2 次 NO-GO 停下来谈方案是否该做。② 第 9.5 步从"纸面授权"升级为"平台点击"：先建实施任务再装 `START-DEV` / `HOLD` 闸门，清单 `用户授权: granted` 必须由 `gate_id` + `gate-resolve` 支撑，放行条件由三样扩到五样；HOLD 三分类（计划不可行 → 打回 `-r2`／范围收窄 → 删授权行重装／先不做 → 归档）。③ 第 10 步实施任务改在第 9.5 步建，派工顺序写死"先 `gate-resolve` 再派工"，`06` 开工闸加闸门复核、`approval` 字段带 `gate_id`。④ 三道闸门统一记 `RUN_DIR/00-gate-log.md`（原来"可并入 00-interview"的说法废止）。⑤ 硬性约束新增"三道闸门一道都不许省、不许合并"，判据只有 `gate-show --id <gateId>` 里有没有 resolution |

@@ -8,7 +8,11 @@
 ```markdown
 ## HANDOFF
 
-- artifact: <本轮产物文件名>
+- artifact: <RUN_DIR/<文件名>｜多份用 ` + ` 连写（如 `RUN_DIR/04-architecture-design.md + RUN_DIR/04b-architecture-lean-execution.md`）>
+  <!-- v1.3.16：这里必须带 RUN_DIR 前缀（或直接写绝对路径），不许只写裸文件名、更不许写 specs/ 前缀。
+       理由：下游按本字段定位文件；写成裸名或 specs/xxx 会让下游去定义区找产物，2026-12-09 的 04b 事故就是这么发生的。
+       写之前先按 specs/00-run-dir.md §四.1 第 ③ 步 ls 复核，路径粘贴输出原文。 -->
+
 - stage: 01-requirement | 02-review | 03-product | 04-architecture | 05-development-plan | 06-implementation
 - round: <轮次号，无轮次写 1>
 - verdict: GO | NO-GO | READY | NOT_READY | PLAN_READY | IMPL_DONE

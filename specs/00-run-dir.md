@@ -3,6 +3,7 @@
 > **本文件是「产物写到哪里」的唯一出处。** 各 spec 只引用，不重复定义。
 > 一句话：**技能目录只放定义，产物一律写 `RUN_DIR`。**
 > **路径基准**：spec 与机制卡里出现的 `specs/xx.md`，一律指 **wxdl-pipeline 技能目录下的同名文件**（与派出给你的 spec 同目录：`C:\Users\cheng.qun\.agents\skills\wxdl-pipeline\specs\` 或对应 bot 副本 `<bot>\skills\wxdl-pipeline\specs\`），**不是 cwd（三仓之一）下的 `specs/`**。找不到就停手回报，不要去别处搜或自己造。
+> **`specs/` 是只读定义，永远不是产物落盘位置（v1.3.16）**：本技能要求你产出的一堆 `.md`（报告、精简版、计划、清单）**只有 `RUN_DIR` 一个去处**。哪怕文件名长得像 `specs/` 里的东西（`04b-architecture-lean-execution.md`、`05-development-plan-backend.md`），也只写 `RUN_DIR`。看到 `specs/` 前缀 = 只读引用，看见"产出/写到/交付"字样 = `RUN_DIR`。
 
 ## 一、定义与产物必须分离
 
@@ -20,7 +21,7 @@ C:\wxdl\.pipeline\
   CURRENT                        ← 单行文本，当前 Run 的目录名（无换行、无引号）
   <YYYY-MM-DD>-<slug>\           ← 一次 Run 一个目录
     run.json                     ← run_id（可先填 pending，run-create 后回填）/ item_number（第 1.5 步建的主事项号）/ requirement_digest / requirement_revision / objective / artifacts
-    README.md                    ← 本 Run 产物索引，并声明「报告内 specs/x.md 相对引用指本目录」
+    README.md                    ← 本 Run 产物索引，并按 §六 的两条口径声明引用基准（引定义→技能目录、引产物→RUN_DIR 绝对路径）
     00-requirement.md            ← 需求原话（raw_text）
     00-interview.md              ← S0 访谈记录
     00-decisions-hits.md         ← DECISIONS 命中卡（由 00-decisions-hits-template.md 复制填写）
@@ -94,12 +95,69 @@ v1.3.8 之前 `run.json` 用的是 `requirement_fingerprint`（`raw_text` 前 60
 - 除第 10 步（实施）按白名单写三个代码仓之外，其他阶段一律不写代码仓、不写库、不碰 prod。
 - 第 10 步写代码仓的权限仍按 `06-implementation.md` 的 DEV/STAGE/PROD 分级，与本节无关。
 
+### 四.1 落盘三步硬闸（v1.3.16，每次写产物都要走完，不是建议）
+
+**为什么要有这一步**：v1.3.15 及之前只在文档里写「不要写到技能目录」，**没有任何一步真去核对路径**。实测结果是 2026-12-09 那轮架构师把 `04b-architecture-lean-execution.md` **真写进了** `C:\Users\cheng.qun\.agents\skills\wxdl-pipeline\specs\`（Write 返回 `File created successfully at: …skills\wxdl-pipeline\specs\04b-architecture-lean-execution.md`），并在交付消息里把那个错误路径报给 owner。同一天还有多个会话把产物写进 `~\orca\bots\dev-architect\skills\wxdl-pipeline\specs\`。软提醒拦不住，所以改成三步机械动作。
+
+**第 1 步：把 `RUN_DIR` 解析成绝对路径并打印出来**（不许只在脑子里算）
+
+```bash
+# Bash
+RUN_DIR="C:/wxdl/.pipeline/$(head -1 C:/wxdl/.pipeline/CURRENT | tr -d '\r')"
+test -d "$RUN_DIR" && echo "RUN_DIR=$RUN_DIR" || echo "RUN_DIR 不存在，停手"
+```
+```powershell
+# PowerShell
+$runDir = "C:\wxdl\.pipeline\" + (Get-Content C:\wxdl\.pipeline\CURRENT -TotalCount 1).Trim()
+if (Test-Path $runDir) { "RUN_DIR=$runDir" } else { "RUN_DIR 不存在，停手" }
+```
+
+**报告正文第一行、交付消息第一条路径，都必须是这条命令的输出原文**，不许手打、不许拼接、不许省略成 `specs/xxx.md`。
+
+**第 2 步：写之前断言目标路径以它开头**（不满足就**不写**，停手回报）
+
+```bash
+case "$TARGET" in "$RUN_DIR"/*) : ;; *) echo "拒绝写入：$TARGET 不在 $RUN_DIR 内"; exit 1 ;; esac
+```
+```powershell
+if (-not $target.StartsWith($runDir, 'OrdinalIgnoreCase')) { "拒绝写入：$target 不在 $runDir 内"; exit 1 }
+```
+
+**第 3 步：写完立刻 `ls` 复核，并反向断言技能目录里没有这个文件**
+
+```bash
+ls -la "$RUN_DIR" | grep -F "<你的文件名>"
+ls "$HOME/.agents/skills/wxdl-pipeline/specs/<你的文件名>" 2>/dev/null && echo "违规：技能目录出现产物"
+```
+```powershell
+Get-ChildItem $runDir -Filter "<你的文件名>" | Select-Object Name, Length, LastWriteTime
+Get-ChildItem "$env:USERPROFILE\.agents\skills\wxdl-pipeline\specs" -Filter "<你的文件名>" -ErrorAction SilentlyContinue
+```
+
+**交付消息里的路径只能来自第 3 步的输出**（含文件大小与时间）。三样对不上（路径不对 / 大小 0 / 技能目录里有同名文件）→ 视为**未交付**，自己重写一遍再报。
+
+### 四.2 违规怎么判、怎么处置（协调者执行）
+
+| 现象 | 判定 | 处置 |
+|---|---|---|
+| worker 的 `filesModified` 里有路径**不以 `RUN_DIR` 开头** | **交付无效**（不管内容多好） | ① 把内容从错误位置**拷回 `RUN_DIR`**；② **删除**错误位置的产物（技能目录/副本目录都是只读定义区，必须恢复原状）；③ 台账写一行违规记录；④ 让同一个 worker 按四.1 重交一次交付说明（不必重跑分析） |
+| `RUN_DIR` 里该有的文件**没有**，但 worker 说"已交付" | 未交付 | 按「派出去之后」表的 `done` 分支处理：先 `worker-read` 取真实输出，再判断是路径错还是根本没写 |
+| 技能目录/副本里出现任何非定义文件（报告、需求、计划、`.patch`） | **污染定义区** | 立即删除；`git status` 复核仓库干净；记进 `DECISIONS.md` 的教训（若重复发生） |
+| 协调者自己把产物写到 `RUN_DIR` 之外 | 同上 | 同上。**协调者不豁免这条**——它写的最多（需求、访谈、台账、清单） |
+
 ## 五、一次 Run 一个目录，不覆盖
 
 - 换需求 = **新建 Run 目录**（日期-slug）→ 写 `run.json`（`run_id` 可先填 `pending`；`requirement_revision` 填 `rev0`；`requirement_digest` 按 §三 算法算）→ 更新 `CURRENT`（单行写目录名）→ 写 `00-requirement.md` → `run-create` 后把真 `run_id` 回填 `run.json` → 重建任务。不是覆盖旧目录。
 - 每份报告文件名带轮次（`-r1`/`-r2`/`-r3`）或阶段固定名，同阶段重跑不覆盖上一轮。
 - 后端与前端并行出施工计划时各写各的文件（`-backend` / `-frontend` 后缀），**不许写同一个文件名**——两个 worker 并行，同名会互相覆盖。
 
-## 六、历史报告里的相对引用
+## 六、`specs/` 只有一个含义（v1.3.16 统一口径，之前这里是矛盾的）
 
-v1.3.0 之前的报告正文里写着 `specs/01-verification-report.md` 这类相对路径，迁移后这些路径指向变了。**不改写报告正文**（产物是交付物，改正文等于篡改），改由每个 Run 目录的 `README.md` 统一声明：**报告内所有 `specs/x.md` 相对引用，均指本 Run 目录下的同名文件**。
+v1.3.15 及之前本节写的是「报告内所有 `specs/x.md` 相对引用，均指**本 Run 目录**下的同名文件」，而 `SKILL.md` 开头写的是「全篇所有 `specs/xx.md` 都相对**技能根目录**」。**同一句话有两个定义，就是 04b 事故的直接入口**：worker 看到"产出 `04b-architecture-lean-execution.md`"、"`specs/` 也能落脚"，就把文件写进了定义区。
+
+现在只有一条口径，`README.md` 必须照下面两种句式之一写，不许再自造第三种：
+
+1. **引定义**（`specs/00-conventions.md`、`specs/04-architecture-worker.md` 这类）：指 **wxdl-pipeline 技能目录** `C:\Users\cheng.qun\.agents\skills\wxdl-pipeline\specs\`（或 bot 副本同名文件）。**只读**。
+2. **引产物**（`00-requirement.md`、`04b-architecture-lean-execution.md`、`05-approval-checklist.md` 这类）：一律写成 `RUN_DIR/<文件名>` 或**绝对路径** `C:\wxdl\.pipeline\<run-dir>\<文件名>`。**永远不带 `specs/` 前缀**。
+
+历史报告正文里的旧相对路径**不改写**（产物是交付物，改正文等于篡改），由本 Run 的 `README.md` 用上面第 1 条句式声明"旧报告里的 `specs/x.md` 指技能目录"即可；**新写的任何东西不许再用那种写法**。
