@@ -1,6 +1,6 @@
 # wxdl-pipeline
 
-文心雕龙研发流水线技能，用于 Orca。当前版本 **v1.3.14**。
+文心雕龙研发流水线技能，用于 Orca。当前版本 **v1.3.15**。
 
 > **需求由用户提供，技能不内置任何具体需求。** 每次启动先把用户给的需求原话写到本轮 `RUN_DIR/00-requirement.md`，worker 读它；换需求不用改 spec——**spec 里不含任何具体需求的数值、表名、类名、用例编号**（v1.3.1 起）。
 
@@ -9,7 +9,7 @@
 一句话启动一条**研发流水线**：
 
 ```
-用户提供需求（落盘 00-requirement.md）→ 开工前必读 → S0 分层访谈 → **① 点击 GO** → 需求验证 → 需求评审 → GO 放行 / NO-GO 打回重做（≤3 轮）→ **② 点击 REQ-GO** → 产品经理做产品分析 → 架构师做架构设计 → **③ 点击 DESIGN-GO** → 后端开发 + 前端开发并行出施工计划 → 两份计划汇合出审批清单 → **④ 点击 START-DEV** → 第 10 步实施落地
+用户提供需求（落盘 00-requirement.md）→ 开工前必读 → S0 分层访谈 → 建主事项（一个 Run 一个）→ **① 在事项上点 GO** → 需求验证 → 需求评审 → GO 放行 / NO-GO 打回重做（≤3 轮）→ **② 在事项上点 REQ-GO** → 产品经理做产品分析 → 架构师做架构设计 → **③ 在事项上点 DESIGN-GO** → 后端开发 + 前端开发并行出施工计划 → 两份计划汇合出审批清单 → **④ 在事项上点 START-DEV** → 第 10 步实施落地
 ```
 
 **权限分级**：第 1–9 步只读，只出报告与图纸；第 10 步按白名单可写——**DEV 可写可回退 / STAGE 先问用户授权再写·回退 / PROD 禁止一切写操作**，全程不 commit、不 push。独立的代码评审、测试自动化阶段不在本技能范围内（实施闸里的编译/测试是自检门禁）。
@@ -75,6 +75,7 @@
 
 | 版本 | 改动 |
 |---|---|
+| v1.3.15 | **补上闸门缺失的另一半：owner 眼前那张卡**。根因是 v1.3.13 / 1.3.14 的四道闸门只调了 `gate-create`，而它**只往 `decision_gates` 写一行、不发任何消息**——实测库里 6 条 gate 对应 `messages` 表 0 条，界面上没有卡片、没有按钮，`<验证>` 变 blocked 但 owner 什么都看不见，只能靠记忆回来点。① **新增第 1.5 步「建主事项」**：`orca bot item add` 建一个事项，一个 Run 只建一个，四道闸门都在它身上反复改 `Needs you`；写清实测铁律——**事项只有 bot 能在自己的 chat 里写**，外部终端 `bot item add/set` 一律报 `Only a bot writes items, from one of its own chats`（`list` / `show` 外部可读）。② **第 3 步改成五步模板**（`gate-create` 机器判据 → `item show` 拿 Version → `item set --status needs-you --comment-file --ask --option --recommended` 人可见 → 台账 → 停手），6.5 / 8.5 / 9.5 三道引用它换选项；四条硬规矩：两处问句必须同一句、`--ask` 一行 ≤140 字问号结尾、`--option` label 与 `--options` 逐字一致、`--recommended` 只在有明确推荐时给。③ **结果分支前插「先读事项再登记」**：`status` 还是 `needs_you` 就是没点（停手等），按钮 label 才是合法 `resolution`，comment 里的自由发挥只落原话栏。④ **派工四处都加 `--item`**：`worker-start --item` 会把事项自动转 `In progress`，漏了会一直挂 `Needs you`。⑤ **判据一条变两条**：`gate-list --status resolved` 有记录 **且** `item show` 已不是 `needs_you`；`05-approval-checklist.md` 新增 `item_number`，放行条件五样→六样。⑥ 两个实测坑写进文档：Windows 路径别塞 `--comment`（反斜杠会被吃掉，走 `--comment-file`）、每次 `item set` 必须带 `--expected-version`（否则静默覆盖别人的改动） |
 | v1.3.14 | **补第 4 道人工闸门：评审 GO 之后也要人点** + **修掉一个不存在的命令**。① 新增第 6.5 步「需求放行闸门」（`REQ-GO` / `REQ-BACK`）：评审 GO 后先建 `产品分析` 任务（闸门只能挂它、但不派工），装闸门、记台账、结束本轮等人点。② 新增第 6.6 步结果分支：`REQ-GO` → 派工；`REQ-BACK` 三分类回退（口径变了 → `revision`+1、旧 GO 与旧评审作废、回第 0.5 步／验证评审没做扎实 → 回第 5 步补一轮、再 GO 时新建 `产品分析-r<N>` + 新闸门／先不做 → 归档），REQ-BACK 时旧任务 `task-update --status failed --result cancelled` 标作废，连续 2 次停下来谈拆/等/换。③ 第 6 步 GO 分支改写（GO 只说明需求站得住，不等于可进产品分析）、第 7 步改为只派工不建任务。④ `02-review.md` 补约束：GO 不是放行，不得写"已放行"、不得催派工。⑤ **修正 v1.3.13 的致命引用**：`gate-show` 在当前 Orca 里不存在（只有 `gate-create` / `gate-resolve` / `gate-list`），4 处判据改为 `gate-list --task <锚定 taskId> --status resolved --json`；台账口径由"三道"改"四道" |
 | v1.3.13 | **人工闸门从 1 道补到 3 道：开发设计阶段也要人等点击**（需求侧靠点击确认，设计侧照同一思路）。① 新增第 8.5 步「设计放行闸门」（`DESIGN-GO` / `DESIGN-NO-GO`）：架构结论"可进开发"后**先建两个施工任务但不派工**，在 `<后端施工>` 上装 gate 停手等人点；NO-GO 三分类（方向不对 → 带用户反对点重派 `架构设计-r2`；口径变了 → `revision`+1、旧 GO 与旧架构全部作废、回第 0.5 步；先不做 → 归档），连续 2 次 NO-GO 停下来谈方案是否该做。② 第 9.5 步从"纸面授权"升级为"平台点击"：先建实施任务再装 `START-DEV` / `HOLD` 闸门，清单 `用户授权: granted` 必须由 `gate_id` + `gate-resolve` 支撑，放行条件由三样扩到五样；HOLD 三分类（计划不可行 → 打回 `-r2`／范围收窄 → 删授权行重装／先不做 → 归档）。③ 第 10 步实施任务改在第 9.5 步建，派工顺序写死"先 `gate-resolve` 再派工"，`06` 开工闸加闸门复核、`approval` 字段带 `gate_id`。④ 三道闸门统一记 `RUN_DIR/00-gate-log.md`（原来"可并入 00-interview"的说法废止）。⑤ 硬性约束新增"三道闸门一道都不许省、不许合并"，判据只有 `gate-show --id <gateId>` 里有没有 resolution |
 | v1.3.12 | **deny 被实测打穿：它有个不由流水线控制的前置条件**。派探针 worker 往工作区外写文件 —— 写入成功、0 询问、0 拒绝，该会话 `permissionMode = full-access`；权限档位是**会话级**字段（`ask`/`accept-edits`/`auto`/`full-access`），派工命令无参数可改，118 个历史会话中 97 个 `default`、23 个 `bypassPermissions`。机制卡抓手 1 补「前置条件」整节，`guard_actions` 增 `available=yes/no`；`available=no` 是加码不是免责（须补两次 `git status` 逐字比对 + 逐条对审批清单）；并更正"新 agent 标签页设置"其实是 terminal/structured 启动方式，与权限档位无关 |

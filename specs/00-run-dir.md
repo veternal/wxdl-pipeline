@@ -19,13 +19,13 @@ v1.3.0 之前两者混在同一个 `specs/` 目录里，造成三个问题：18 
 C:\wxdl\.pipeline\
   CURRENT                        ← 单行文本，当前 Run 的目录名（无换行、无引号）
   <YYYY-MM-DD>-<slug>\           ← 一次 Run 一个目录
-    run.json                     ← run_id（可先填 pending，run-create 后回填）/ requirement_digest / requirement_revision / objective / artifacts
+    run.json                     ← run_id（可先填 pending，run-create 后回填）/ item_number（第 1.5 步建的主事项号）/ requirement_digest / requirement_revision / objective / artifacts
     README.md                    ← 本 Run 产物索引，并声明「报告内 specs/x.md 相对引用指本目录」
     00-requirement.md            ← 需求原话（raw_text）
     00-interview.md              ← S0 访谈记录
     00-decisions-hits.md         ← DECISIONS 命中卡（由 00-decisions-hits-template.md 复制填写）
     00-dispatch-log.md           ← 派工台账（append-only：dispatch_id / task / 工位 / 派工时间 / 参考时长 / 状态 / 收口时间）
-    00-gate-log.md               ← **四道人工闸门的唯一台账**（append-only，一行一道：gate_id / 装闸时间 / 锚定 task / 问题 / 选项 / resolution / 用户原话 / 点击时间）。S0 访谈后、评审 GO 后、架构后、开工前都写这里，不再散落在各阶段产物里
+    00-gate-log.md               ← **四道人工闸门的唯一台账**（append-only，一行一道：闸门序号 / **item 号** / gate_id / 装闸时间 / 锚定 task / 问题 / 选项 / resolution / 用户原话 / 点击时间）。S0 访谈后、评审 GO 后、架构后、开工前都写这里，不再散落在各阶段产物里。item 列是 v1.3.15 加的：同一道闸门有平台和事项两个入口，缺一列事后对不上账
     01-verification-report-r<N>.md
     02-review-report-r<N>.md
     03-product-analysis-report.md

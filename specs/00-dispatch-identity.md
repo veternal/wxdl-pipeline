@@ -10,7 +10,7 @@
 
 | 探测 | 命令 / 文件 | 实测结果 |
 |---|---|---|
-| 派工有没有权限参数 | `orca orchestration worker-start --help` | 18 个参数（`--task`/`--spec`/`--worktree`/`--agent`/`--name`/`--repo`/`--base-branch`/`--model`/`--effort`/…），**无 `--readonly`、无 `--allow-write`、无任何权限类参数** |
+| 派工有没有权限参数 | `orca orchestration worker-start --help` | 参数清单（`--task`/`--spec`/`--worktree`/`--agent`/`--item`/`--model`/`--effort`/…），**无 `--readonly`、无 `--allow-write`、无任何权限类参数**（`--item` 只做"把 worker 关联到事项、事项转 In progress"，不是权限开关） |
 | bot 有没有工具白名单 | `cat C:\Users\<user>\.orca\bots\<bot>\bot.json` | 只有 `id / name / agent / avatar / members / skillProjects`，**无 `tools`、无 `permissions` 字段** |
 
 **结论（必须原样理解，不要在报告里美化）**：
