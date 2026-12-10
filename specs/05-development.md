@@ -18,7 +18,7 @@
 3. **不碰生产环境**：不连 prod 库、不操作 prod 服务、不翻任何线上开关。dev / test / stage 也只读，查询可以、写入不行。
 4. **架构已定案的部分不重开论证**：ADR 编号、量化目标、例外项、发布顺序铁律，全部照抄架构文档与产品报告的原文表述；有异议写成"待用户裁决"，不要自己改方案。
 5. **开工先自证"我是只读工位"**（v1.3.8，`specs/00-dispatch-identity.md` §四）：确认手上这份 spec 的第一条红线是"只读，不写生产代码"，且派工身份核对过——`dispatch-show` / `worker-show` 返回的 `taskId` / `dispatchId` / `worktree` / spec md5 与工位表本工位一致。四元组任一不符 → 停手回报。交付物结尾是 `PLAN_READY`；**若你发现自己该写 `IMPL_DONE`，说明拿的是 06 spec，立即停手、一个字都别改**。
-6. **"我只读"这句话不算证据，要交可核对痕迹**（v1.3.8，评审 E-01）：报告必须附两样——① **开工 / 收工两次快照的差值**：开工时在白名单三仓各跑一次 `git status --short --untracked-files=all`，收工再跑一次，**两次输出必须逐字一致**（不一致=你写了东西，立即回退并回报；注意"整仓为空"不是要求——用户本机常有既存脏工作区，比对的是**差值**不是空文件）；② `guard_actions: deny=<n> approve=<n>` —— 本工位触发任何写类权限询问都必须 `deny` 并记录，`approve` 必须为 0。缺这两样按"未证明只读"计，计划不予放行。
+6. **"我只读"这句话不算证据，要交可核对痕迹**（v1.3.8，评审 E-01）：报告必须附两样——① **开工 / 收工两次快照的差值**：开工时在白名单三仓各跑一次 `git status --short --untracked-files=all`，收工再跑一次，**两次输出必须逐字一致**（不一致=你写了东西，立即回退并回报；注意"整仓为空"不是要求——用户本机常有既存脏工作区，比对的是**差值**不是空文件）；② `guard_actions: deny=<n> approve=<n> available=<yes|no>` —— 本工位触发任何写类权限询问都必须 `deny` 并记录，`approve` 必须为 0；`available=no` 表示本会话以 `full-access`/`bypassPermissions` 运行、根本没有询问可拒（见 `00-dispatch-identity.md` 抓手 1 前置条件），此时只读证据全靠第 ① 条的两次快照，不许写"deny 已就位"。缺这两样按"未证明只读"计，计划不予放行。
 
 一句话记住：**你出的是施工图纸，不是房子本身。**
 
@@ -128,7 +128,7 @@
 - 红线一条没破：没有改代码、没有提交、没有写库、没有碰 prod。
 - 坑位清单覆盖架构精简版全部坑位，条数与编号对齐，一条不少。
 - **上游缺失项已显式列出**（"上游未给 X"），没有用历史数值或自我推测填空。
-- **只读痕迹齐全**（v1.3.8）：三仓开工/收工两次 `git status --short --untracked-files=all` 快照**逐字一致**（差值=0，不要求整仓干净）＋ `guard_actions: deny=<n> approve=0` ＋ `identity_check` 四元组原文。缺一样按"未证明只读"计。
+- **只读痕迹齐全**（v1.3.8，v1.3.12 补 `available`）：三仓开工/收工两次 `git status --short --untracked-files=all` 快照**逐字一致**（差值=0，不要求整仓干净）＋ `guard_actions: deny=<n> approve=0 available=<yes|no>` ＋ `identity_check` 四元组原文。缺一样按"未证明只读"计。
 - **机读结论四字段自洽**：`scope` / `blockers` / `can_start_dev` 按「交接结论」的判据填，`can_start_dev=yes` 的四项前提逐条能对上；对不上却填 `yes` 视为伪造放行信号。
 
 ## 交接结论

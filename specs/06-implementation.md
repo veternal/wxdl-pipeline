@@ -210,7 +210,7 @@ PATH 无 `mvn` 时用仓内 `mvnw`（cmd: `.\mvnw.cmd`、bash: `./mvnw`）或已
 - 每个白名单仓的改动都能追到施工计划条目 + 架构 ADR / 产品验收项。
 - 编译闸、测试闸逐仓通过（或明确列出失败项），报告里贴出**执行目录绝对路径 + 完整命令 + `git status --short` 输出 + 退出码 + 测试统计行原文（`Tests run: N`，N > 0）**；测试闸还须满足「覆盖本次改动的用例 `Failures = Errors = 0`」与「相对基线无新增失败」，存量失败单独成表并标「非本次引入」。缺「执行目录」、`git status` 里看不到自己改的文件、N = 0、相关用例有失败、或出现基线之外的 `类名#方法名`，均按**门禁未过**计。
 - 新增 / 修改的测试文件若被版本库忽略（`git check-ignore -v <文件>` 有输出），报告中写明「**仅本地存在、不随 commit 交付**」及原因，不要写成"已交付测试"；只有用户明确要求时才 `git add -f`。
-- **身份与权限三行齐**（v1.3.10 起由四行减为三行）：报告必须原样包含 `platform_permission_param: none`、`guard_actions: deny=<n> approve=<n>`、`identity_check: task=<id> dispatch=<id> worktree=<...> spec_md5=<...>`。缺任一行按"未证明在授权范围内"计；**任何一行写"已隔离 / 权限已收紧 / 只读已验证"视为伪造**——平台没有权限参数，05 与 06 在平台侧等价（见 `specs/00-dispatch-identity.md` §三）。
+- **身份与权限三行齐**（v1.3.10 起由四行减为三行，v1.3.12 起 `guard_actions` 增加 `available`）：报告必须原样包含 `platform_permission_param: none`、`guard_actions: deny=<n> approve=<n> available=<yes|no>`、`identity_check: task=<id> dispatch=<id> worktree=<...> spec_md5=<...>`。缺任一行按"未证明在授权范围内"计；**任何一行写"已隔离 / 权限已收紧 / 只读已验证 / deny 已就位"视为伪造**——平台没有权限参数，05 与 06 在平台侧等价（见 `specs/00-dispatch-identity.md` §三）。**`available=no` 不是免责，是加码**：此时 deny 没有对象，你必须补上开工/收工两次 `git status --short --untracked-files=all` 的逐字比对 + 每处改动逐条对审批清单，缺一样按门禁未过计。
 - **写前自检原文**：`pre_write_check: path=… branch=… planned=yes` 三条断言的结果逐仓贴出，缺一仓按该仓门禁未过计。
 - 红线一条没破：白名单外没写、STAGE 没经授权没写、PROD 零写、没 commit、没 push、开工前**六样**回滚点齐（含 `git diff HEAD` 的 patch 文件与未跟踪文件归属）。
 - 产出 diff 清单 + 改动文件列表 + 每个仓的开工 HEAD，交用户验收。

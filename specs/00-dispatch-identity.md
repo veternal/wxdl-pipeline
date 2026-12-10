@@ -25,7 +25,7 @@
 
 ## 二、三个真实抓手（这是本卡的核心，全部可执行、可留痕）
 
-### 抓手 1：权限询问一律 deny，不代按通过（唯一能真正挡住写动作的机制）
+### 抓手 1：权限询问一律 deny，不代按通过（唯一能**当场**挡住写动作的机制，但有前置条件）
 
 worker 的写类操作若触发 agent 的权限询问，Orca 会把它作为 escalation 上报给协调者，协调者只有两条路：
 
@@ -33,6 +33,25 @@ worker 的写类操作若触发 agent 的权限询问，Orca 会把它作为 esc
 orca orchestration deny --environment local --dispatch <dispatch_id> --prompt <approval_id> --reason "<为什么拒绝>"
 orca orchestration approve --environment local --dispatch <dispatch_id> --prompt <approval_id>
 ```
+
+#### 前置条件：这一格可能是空的（v1.3.12 实测）
+
+deny 只在「有询问可拒」时才存在。询问来不来，由**会话的权限档位**决定，而档位是**会话级**字段，派工命令改不了它：
+
+| 实测项 | 结果 |
+|---|---|
+| 档位存在哪 | `%APPDATA%\orca\agent-session-domain.db` → `agent_session_records.record_json.permissionMode` |
+| 档位取值 | Orca 侧 `ask` / `accept-edits` / `auto` / `full-access`；claude 侧落到 `default` / `bypassPermissions` |
+| `full-access` 的语义 | asar 原文 `Never asks before edits or commands` —— **全程不产生询问** |
+| 2026-12-10 00:56 探针 | 派 `ctx_35b6f516cebe`（`--agent claude`，结构化会话）往工作区外 `C:\workspace\tmp\deny-probe\probe.txt` 写文件：**写入成功、0 询问、0 拒绝**；该会话 record 的 `permissionMode = full-access` |
+| 历史分布 | 扫描 118 个 bot 会话：`default` 97 个（会问）、`bypassPermissions` 23 个（不问）；两种都出现在结构化会话里 |
+
+所以派工后**先读这一格，再决定怎么防**：
+
+- `available=yes`（会话是 `ask`/`default`）→ deny 生效，按下面规则表执行。
+- `available=no`（会话是 `full-access`/`bypassPermissions`）→ **deny 没有对象**，报告必须写 `available=no`，本工位只剩事后核对：开工前六样回滚点齐、开工/收工两次 `git status` 快照逐字比对、每处改动逐条对审批清单。**不许写"deny 已就位""权限已收紧""只读已验证"。**
+- 怎么读：`worker-read --dispatch <id> --source transcript` 取会话首行的 `permissionMode`，或直接查上面那条 record；取不到就写"未取到"，按 `available=no` 处理（从严）。
+- 谁能改档位：该会话在界面上的权限档位选择器（`Ask` / `Accept edits` / `Auto` / `Full access`），**不是** `worker-start` 的参数。`worker-start --help` 里 "user's own setting for new agent tabs" 讲的是 **terminal / structured 启动方式**，与档位无关（v1.3.12 更正，此前误写）。
 
 规则（违反即本工位失败）：
 
@@ -100,15 +119,17 @@ git status --short --untracked-files=all | head -5   # 能看到自己改的文�
 
 ## 三、报告里必须写这三行（防"纸面合规"）
 
-**禁止**写：已隔离 / 权限已收细 / 只读已验证 / 已限制写权限。
+**禁止**写：已隔离 / 权限已收细 / 只读已验证 / 已限制写权限 / **deny 已就位**。
 
 **必须**原样写这三行（键名固定，便于机读）：
 
 ```text
 platform_permission_param: none            # worker-start 实测无权限参数（日期 <YYYY-MM-DD>）
-guard_actions: deny=<n> approve=<n>        # 逐条理由见报告附录
+guard_actions: deny=<n> approve=<n> available=<yes|no>   # 逐条理由见附录；available=no = 本会话无询问可拒
 identity_check: task=<taskId> dispatch=<dispatchId> worktree=<folder:...> spec_md5=<前8位>
 ```
+
+`available` 是 v1.3.12 新增的**实测变量**，不是恒定值：同一工位换一次派工，档位可能是 `ask` 也可能是 `full-access`（历史 118 个会话里 97 : 23）。它与 v1.3.10 删掉 `isolation` 的理由不冲突——那个字段由工位表唯一决定、永远 `not-achieved`，写它等于抄一遍常量；这个字段每次都要真去读会话记录才有值。
 
 **为什么不再要求写 `isolation`（v1.3.10 删除）**：它的取值由工位表唯一决定 —— 05 / 06 共用 `dev-backend` + `folder:a89dd90b-…`，永远只能写 `not-achieved`，连点明的 bot / folder 都是恒定值。恒定输出没有判别力，只让每份报告多抄一行。**"读写未隔离"是既定事实，在本节写一次，不在每份报告里重复**：`worker-start` 无权限参数、`bot.json` 无工具白名单，05 与 06 在平台侧完全等价。若哪天真的给第 10 步建了独立写 bot + 独立 folder，先改本节事实，再恢复该字段。
 
@@ -128,8 +149,8 @@ identity_check: task=<taskId> dispatch=<dispatchId> worktree=<folder:...> spec_m
 
 ⇒ **结论：marker 验身份只能事后识别部分错派，不能证明"当前这个 dispatch 有没有写权限"。** 所以：
 
-1. 05 报告必须写「本次无写操作」的可核对证据：`git status --short`（含未跟踪，`git status --short --untracked-files=all`）在该仓为空 + `guard_actions: deny=<n> approve=0`。
-2. 06 报告必须写抓手 3 的三条断言原文 + `guard_actions` 计数。
+1. 05 报告必须写「本次无写操作」的可核对证据：`git status --short`（含未跟踪，`git status --short --untracked-files=all`）在该仓为空 + `guard_actions: deny=<n> approve=0 available=<yes|no>`。
+2. 06 报告必须写抓手 3 的三条断言原文 + `guard_actions` 计数；`available=no` 时还要写清"没有询问可拒，本工位只有事后核对可用"，并附开工/收工两次 `git status` 快照的逐字比对结果。
 3. 谁都不许用"我被要求只读"这句话当证据。
 
 ---

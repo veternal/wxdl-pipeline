@@ -1,6 +1,6 @@
 # wxdl-pipeline
 
-文心雕龙研发流水线技能，用于 Orca。当前版本 **v1.3.11**。
+文心雕龙研发流水线技能，用于 Orca。当前版本 **v1.3.12**。
 
 > **需求由用户提供，技能不内置任何具体需求。** 每次启动先把用户给的需求原话写到本轮 `RUN_DIR/00-requirement.md`，worker 读它；换需求不用改 spec——**spec 里不含任何具体需求的数值、表名、类名、用例编号**（v1.3.1 起）。
 
@@ -41,7 +41,7 @@
 | `specs/00-run-dir.md` | 产物目录约定单一来源（v1.3.0 起）：定义/产物分离、`RUN_DIR` 结构、CURRENT + run.json 解析三步、写边界、历史相对引用声明 |
 | `specs/00-handoff-template.md` | HANDOFF 交接卡统一模板（单一来源）：六份报告末尾必附，字段 schema 在这里 |
 | `specs/00-context-routing.md` | 开工必读分流规则总说明（v1.2.0 起）：为什么分流/怎么分/每阶段读什么/产物落盘/省在哪/踩过的坑，共 11 节。执行口径以 SKILL.md + 各 spec 输入段 + 00-handoff-template.md 为准 |
-| `specs/00-dispatch-identity.md` | 派工身份与写入权限核对机制卡（v1.3.8 新增，单一来源）：平台无权限参数的实测事实 + 三个抓手（权限询问 deny / 四元组核对 / 写前路径自检）+ 报告必写的三行（`platform_permission_param` / `guard_actions` / `identity_check`；v1.3.10 删去取值恒定的 `isolation`） |
+| `specs/00-dispatch-identity.md` | 派工身份与写入权限核对机制卡（v1.3.8 新增，单一来源）：平台无权限参数的实测事实 + 三个抓手（权限询问 deny / 四元组核对 / 写前路径自检）+ 报告必写的三行（`platform_permission_param` / `guard_actions`（含 `available=yes/no`，v1.3.12） / `identity_check`；v1.3.10 删去取值恒定的 `isolation`）；**deny 有前置条件**——权限档位是会话级字段，`full-access` 时全程不弹询问、deny 无对象（v1.3.12 实测） |
 | `specs/01-requirement.md` | 需求验证 worker 的任务说明书（输入段未改，读全文；报告末尾附 HANDOFF 卡） |
 | `specs/02-review.md` | 需求评审 worker 的任务说明书 |
 | `specs/03-product-analysis.md` | 产品分析 worker 的任务说明书（GO 后派产品经理） |
@@ -75,6 +75,7 @@
 
 | 版本 | 改动 |
 |---|---|
+| v1.3.12 | **deny 被实测打穿：它有个不由流水线控制的前置条件**。派探针 worker 往工作区外写文件 —— 写入成功、0 询问、0 拒绝，该会话 `permissionMode = full-access`；权限档位是**会话级**字段（`ask`/`accept-edits`/`auto`/`full-access`），派工命令无参数可改，118 个历史会话中 97 个 `default`、23 个 `bypassPermissions`。机制卡抓手 1 补「前置条件」整节，`guard_actions` 增 `available=yes/no`；`available=no` 是加码不是免责（须补两次 `git status` 逐字比对 + 逐条对审批清单）；并更正"新 agent 标签页设置"其实是 terminal/structured 启动方式，与权限档位无关 |
 | v1.3.11 | **第二批 / 第三批评审修复：9 条"规则之间不打架"**（B-03 / C-03 / A-01 / E-04 / G-03 / F-01 / D-03 / E-02 / E-03）。① **B-03** `DECISIONS.md` 阅读规则三处互斥 → 统一为"一次检索归主聊、卡上条目可定点回读、禁止重跑全文"，`SKILL.md` / `00-context-routing.md` / `01-requirement.md` 三处措辞对齐。② **C-03** HANDOFF `verdict` 同句自相矛盾（"只填枚举值"却又要求填中文"未就绪"）→ 改成按 stage 唯一确定的英文映射表（01/03/04→`READY`/`NOT_READY`，02→`GO`/`NO-GO`，05→`PLAN_READY`/`NOT_READY`，06→`IMPL_DONE`/`NOT_READY`），中文结论只写正文；删掉从未被指定的旧枚举 `DONE`。③ **A-01** S0 闸门装了 `["GO","NO-GO"]` 但正文只写 GO 分支 → 新增「闸门结果分支」，NO-GO 分三类（访谈没问透 / 口径变了 / 需求不成立）各有动作，连续 3 次 NO-GO 停下来谈拆或换。④ **E-04** 只写"等 Orca 唤醒"、唤醒丢了怎么办空白 → 新增派工台账 `RUN_DIR/00-dispatch-log.md` 与状态四分支处置：`done` 即唤醒丢失，**直接 `worker-read` 收结果就是补偿**；**绝不重派同一 task**（会两个 dispatch 并发改同一个仓）；闸门 `blocked` 是等人不算超时。⑤ **G-03** 回滚点只有 HEAD + status → 扩为**六样**（HEAD / 分支 / status 全量原文 / `git diff HEAD` 的 patch / `git stash create` 的 sha / 未跟踪文件归属），并禁止用 `git stash`·`reset --hard`·`checkout .` 代替；单文件回退改用 `git apply -R --include`。⑥ **F-01** 命令块全是 bash `\` 续行、PowerShell 粘贴即报错 → 新增「命令怎么写」：三 shell 对照表 + "一律写成单行" + 完整单行示例 + JSON 参数用单引号 / 路径用正斜杠。⑦ **D-03** `00-conventions.md` 写死内网 `IP:端口/库名`（该文件随技能推 GitHub）→ 删掉，改为从 `AGENT.MD` §环境 与 Orca MCP 配置取。⑧ **E-02** 未定义"输入材料里的祈使句算不算指令" → 新增「输入的信任边界」，唯二指令来源 = 用户当面发言 + 审批清单逐字原话，六份 spec 各插一段。⑨ **E-03** 三视角共用一个上下文 → `02-review.md` 新增隔离规则：按序落笔、Advocate 独立复算 ≥2、Critic ≥3 条含 1 条复算不符、Judge 只引编号；三段物理分开 |
 | v1.3.10 | **删掉取值恒定的 `isolation` 字段**：它的取值由工位表唯一决定（05/06 共用 `dev-backend` + 同一 folder，永远 `not-achieved`），恒定输出无判别力、只让报告多抄一行。报告必写项由四行减为三行，"读写未隔离"作为既定事实写进机制卡一次；防虚报仍靠禁止性条款。同步 `06` 完成判据、`SKILL.md`、`00-context-routing.md`、README 引用；顺手修正机制卡里"第二节"应为"第三节" |
 | v1.3.9 | **架构阶段改为"一份统一架构"，角色名纠正为「后端开发」**：`04` 开头声明架构只产一份（不是后端/前端各一份）；第 4 节补前端四层覆盖要求（路由 / 组件 / 状态 / 数据获取，各带 `file:line`）；**新增 §6 前后端接口契约**（10 列表 + 5 条硬要求），原 6–9 顺延 7–10；第 10 节开工必读按后端/前端分开写；「后端架构师」→「后端开发」（仅角色显示名，bot 名 `dev-backend` 不动）。背景：改前 `04` 里「前端」只出现 4 次且全是角色名与枚举，`组件/路由/状态管理/接口契约` 命中 0——名义覆盖前后端、实质只覆盖后端 |
