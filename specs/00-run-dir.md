@@ -48,21 +48,9 @@ C:\wxdl\.pipeline\
 
 `RUN_DIR` 是相对定位，不写死绝对路径——换 Run 不用改任何 spec。
 
-1. 读 `C:\wxdl\.pipeline\CURRENT`，取第一行非空文本作为 `<run-dir-name>`；`RUN_DIR = C:\wxdl\.pipeline\<run-dir-name>`。
-2. 读 `RUN_DIR\run.json`，**校验两样，都要对**：
-
-   | 字段 | 怎么算 | 防的是 |
-   |---|---|---|
-   | `requirement_revision` | 取 `RUN_DIR\00-requirement.md`「修订登记」表最后一行 `rev<N>`；无该表按 `rev0` | **旧口径办新事**（用户改了目标但下游还在跑旧结论） |
-   | `requirement_digest` | `sha256(规范化后的 00-requirement.md 全文)` 前 8 位 | **串需求**（目录与本轮需求不是一份） |
-
-3. 三项全部成立才开工：CURRENT 存在且非空、RUN_DIR 存在、**digest 与 revision 都对得上**。
-4. **任一项不成立 → 停手回报，不自己找目录、不自己新建、不退回技能目录写产物。** 具体报什么：
-   - CURRENT 不存在或为空 → 「未指定当前 Run，请先建 Run 目录并写入 CURRENT」
-   - RUN_DIR 不存在 → 「CURRENT 指向 `<name>` 但目录不存在」
-   - `run.json` 缺失 → 「Run 目录缺 run.json，无法校验是否串需求」
-   - digest 不符 → 「Run 目录与本轮需求不是同一份（digest `<手上>` vs `<目录>`），疑似串需求」
-   - revision 不符 → 「手上口径是 `<rev X>`，目录登记是 `<rev Y>`，**疑似用旧口径办新事**，请确认改跑哪几步」
+1. 主控首次建 Run 时选择新目录，CURRENT 仅供操作员发现。Worker 从可信派工参数取得绝对 RUN_DIR、workspace、正式 run_id、修订和完整全文摘要。恢复时从原事项取得相同绑定。任何一个缺失先停。
+2. 按 [派工与联用规范](00-governance.md) 运行只读校验器，逐项比对目录父级、run.json 的正式平台 ID、需求正文完整摘要、登记短摘要和修订。只在三者对应同一轮时采用校验结果中的绝对路径。写文件时始终沿用这个目录。
+3. 旧 Run 只有旧指纹时可只读调查；再次派工前由主控从原事项及用户需求核实身份，补齐本轮字段。不能从其他 Run 选最近的产物。
 
 ### digest 的精确算法（唯一口径，别自己发明）
 
@@ -103,24 +91,26 @@ v1.3.8 之前 `run.json` 用的是 `requirement_fingerprint`（`raw_text` 前 60
 
 ```bash
 # Bash
-RUN_DIR="C:/wxdl/.pipeline/$(head -1 C:/wxdl/.pipeline/CURRENT | tr -d '\r')"
+RUN_DIR="${DISPATCH_RUN_DIR:?missing verified dispatch directory}"
 test -d "$RUN_DIR" && echo "RUN_DIR=$RUN_DIR" || echo "RUN_DIR 不存在，停手"
 ```
 ```powershell
 # PowerShell
-$runDir = "C:\wxdl\.pipeline\" + (Get-Content C:\wxdl\.pipeline\CURRENT -TotalCount 1).Trim()
+$runDir = (Resolve-Path -LiteralPath $env:DISPATCH_RUN_DIR -ErrorAction Stop).Path
 if (Test-Path $runDir) { "RUN_DIR=$runDir" } else { "RUN_DIR 不存在，停手" }
 ```
 
 **报告正文第一行、交付消息第一条路径，都必须是这条命令的输出原文**，不许手打、不许拼接、不许省略成 `specs/xxx.md`。
 
-**第 2 步：写之前断言目标路径以它开头**（不满足就**不写**，停手回报）
+**第 2 步：写之前校验目标位于同一个真实目录内，拒绝 ..、符号链接、目录联接及路径前缀相似的同级目录。以下字符串断言只适用于已核实无链接的绝对路径**（不满足就**不写**，停手回报）
 
 ```bash
 case "$TARGET" in "$RUN_DIR"/*) : ;; *) echo "拒绝写入：$TARGET 不在 $RUN_DIR 内"; exit 1 ;; esac
 ```
 ```powershell
-if (-not $target.StartsWith($runDir, 'OrdinalIgnoreCase')) { "拒绝写入：$target 不在 $runDir 内"; exit 1 }
+$base = [IO.Path]::GetFullPath($runDir).TrimEnd('\') + '\'
+$full = [IO.Path]::GetFullPath($target)
+if (-not $full.StartsWith($base, 'OrdinalIgnoreCase')) { "拒绝写入：$target 不在 $runDir 内"; exit 1 }
 ```
 
 **第 3 步：写完立刻 `ls` 复核，并反向断言技能目录里没有这个文件**
@@ -147,7 +137,7 @@ Get-ChildItem "$env:USERPROFILE\.agents\skills\wxdl-pipeline\specs" -Filter "<�
 
 ## 五、一次 Run 一个目录，不覆盖
 
-- 换需求 = **新建 Run 目录**（日期-slug）→ 写 `run.json`（`run_id` 可先填 `pending`；`requirement_revision` 填 `rev0`；`requirement_digest` 按 §三 算法算）→ 更新 `CURRENT`（单行写目录名）→ 写 `00-requirement.md` → `run-create` 后把真 `run_id` 回填 `run.json` → 重建任务。不是覆盖旧目录。
+- 换需求：独占创建新目录（日期-slug，重名时换名），先写 00-requirement.md，再计算规范化摘要并写 run.json（run_id 可先填 pending，首版 rev0）。CURRENT 只是主控便捷指针。run-create 后回填真实 run_id，再发送本轮固定的派工参数。
 - 每份报告文件名带轮次（`-r1`/`-r2`/`-r3`）或阶段固定名，同阶段重跑不覆盖上一轮。
 - 后端与前端并行出施工计划时各写各的文件（`-backend` / `-frontend` 后缀），**不许写同一个文件名**——两个 worker 并行，同名会互相覆盖。
 

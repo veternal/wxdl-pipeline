@@ -21,7 +21,7 @@
 报告里三段用 `### Advocate` / `### Critic` / `### Judge` **物理分开**；只给一段"综合意见"视为三视角未完成。并在开头标一句：`三视角为同上下文顺序扮演，独立性靠复算证据保证，不靠视角分离。`
 
 ## 评审基准（读文件，不写死）
-**先解析 `RUN_DIR`**（规则见本技能 `specs/00-run-dir.md`；CURRENT 缺失 / 目录不存在 / `run.json` 指纹对不上 → 停手回报）。
+**先解析 RUN_DIR**：从本次派工参数核对平台 Run ID、绝对目录、需求修订和完整 SHA-256；按本技能 specs/00-governance.md 执行身份校验，失败即停，禁止从 CURRENT 改选目录。
 
 > **路径基准（全篇通用）**：本 spec 里所有 `specs/xx.md` 都指 **wxdl-pipeline 技能目录下的同名文件**（与你手上这份 spec 同目录，绝对路径形如 `C:\Users\cheng.qun\.agents\skills\wxdl-pipeline\specs\` 或对应 bot 副本的 `...\skills\wxdl-pipeline\specs\`），**不是你 cwd（三仓之一）下的 `specs/`**——那里没有这些文件。凡看到 `specs/` 前缀按此理解，不要因为找不到就去别处搜或自己造。`RUN_DIR/xx.md` 则一律指解析出的产物目录。
 

@@ -141,7 +141,7 @@ v1.3.0 之前，技能定义和运行时产物混在同一个 `specs/` 目录（
 
 **目录**：`C:\wxdl\.pipeline\CURRENT`（单行指针）+ `C:\wxdl\.pipeline\<YYYY-MM-DD>-<slug>\`（一次 Run 一个）。
 
-**解析**：读 CURRENT → 拼出 `RUN_DIR` → 校验 `run.json` 的 `requirement_digest` 与 `requirement_revision`（**两者都要对**：digest 防串需求、revision 防用旧口径办新事）；任一不成立就停手回报，不自己找目录、不退回技能目录写产物。完整规则见 `specs/00-run-dir.md`（单一来源，本节不复述）。
+**解析**：从本轮可信派工取 RUN_DIR、平台 ID、完整需求摘要及修订号，按 specs/00-run-dir.md 核验；CURRENT 仅供主控发现候选。
 
 **边界判定**（最容易改错的地方）：同一个 `specs/` 前缀有两种含义——
 

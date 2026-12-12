@@ -3,7 +3,7 @@
 先读 C:\Users\cheng.qun\.agents\skills\dev-team\agents\product-manager.md 进入角色，再读 C:\Users\cheng.qun\.agents\skills\requirements-design\SKILL.md 按其流程取证；有 MySQL MCP（`mysql-dev-copy` / `mysql-stage-rds`）就用它查真实数据。
 
 ## 第一步：读本次需求（唯一基准，必读）
-**先解析 `RUN_DIR`**（规则见本技能 `specs/00-run-dir.md`：读 `C:\wxdl\.pipeline\CURRENT` 取目录名 → 拼出 `RUN_DIR` → 校验 `RUN_DIR\run.json` 的 `requirement_digest` 与 `requirement_revision`，**两样都要对**）。CURRENT 缺失、目录不存在、或 digest / revision 与实际需求对不上 → **停手回报，不要开工，也不要自己在技能目录里找或建产物**。
+**先解析 RUN_DIR**：从本次派工参数核对平台 Run ID、绝对目录、需求修订和完整 SHA-256；按本技能 specs/00-governance.md 执行身份校验，失败即停，禁止从 CURRENT 改选目录。
 
 > **路径基准（全篇通用）**：本 spec 里所有 `specs/xx.md` 都指 **wxdl-pipeline 技能目录下的同名文件**（与你手上这份 spec 同目录，绝对路径形如 `C:\Users\cheng.qun\.agents\skills\wxdl-pipeline\specs\` 或对应 bot 副本的 `...\skills\wxdl-pipeline\specs\`），**不是你 cwd（三仓之一）下的 `specs/`**——那里没有这些文件。凡看到 `specs/` 前缀按此理解，不要因为找不到就去别处搜或自己造。`RUN_DIR/xx.md` 则一律指解析出的产物目录。
 
