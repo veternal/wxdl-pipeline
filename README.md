@@ -48,8 +48,9 @@
 | `specs/04-architecture-worker.md` | 架构设计 worker 的任务说明书（双文档交付：完整版 + 精简执行版） |
 | `specs/05-development.md` | 开发施工计划 worker 的任务说明书（后端 + 前端并行；只读出图纸） |
 | `specs/06-implementation.md` | 实施 worker 的任务说明书（用户确认图纸后；按白名单可写 + 四道门禁 + 环境分级写权限） |
+| `tools/sync-skill.sh` | **安装工具，不是技能定义**：把定义同步到全局安装点与各 bot 副本，支持 `--check`（只核对，有差异退出码 1）/ `--prune`（清副本里的历史产物）。用法见下方「安装」 |
 
-> 本仓库**只放技能定义**（SKILL + README + 12 份 specs）。需求、访谈、报告、施工计划等运行时产物一律写 `RUN_DIR`（`C:\wxdl\.pipeline\<run-dir>\`），永不入库——旧报告含库地址与账号。**v1.3.16 起口径唯一**：`specs/x.md` 只可能指本目录（只读定义）；引用产物一律写 `RUN_DIR/<文件名>` 或绝对路径。交付消息与 HANDOFF 卡 `artifact` 必须是复核过的绝对路径——裸文件名和 `specs/xxx` 视为未交付（2026-12-09 有架构师把 `04b` 真写进了本仓库 `specs/`，见 CHANGELOG v1.3.16）。
+> 本仓库**只放技能定义**（SKILL + README + 12 份 specs），外加一个安装用工具 `tools/sync-skill.sh`（它只负责把定义拷到各副本，本身**不随技能分发**、不进副本）。需求、访谈、报告、施工计划等运行时产物一律写 `RUN_DIR`（`C:\wxdl\.pipeline\<run-dir>\`），永不入库——旧报告含库地址与账号。**v1.3.16 起口径唯一**：`specs/x.md` 只可能指本目录（只读定义）；引用产物一律写 `RUN_DIR/<文件名>` 或绝对路径。交付消息与 HANDOFF 卡 `artifact` 必须是复核过的绝对路径——裸文件名和 `specs/xxx` 视为未交付（2026-12-09 有架构师把 `04b` 真写进了本仓库 `specs/`，见 CHANGELOG v1.3.16）。
 
 ## 安装
 
@@ -64,6 +65,16 @@
 ```
 
 并在该 bot 的 `SOUL.md` 里写明触发词与读取路径。Orca 技能缓存非实时，改完需完全退出 Orca（含托盘）重进。
+
+**别手工拷**——发一次版要落 19 份副本（1 个全局 + 6 个 bot × 3 处），手工漏一处就出现"某个 bot 还在按旧规则干活"。用仓库里的同步脚本（Git Bash）：
+
+```bash
+bash tools/sync-skill.sh           # 同步全部副本，逐条复核
+bash tools/sync-skill.sh --check   # 只核对不改，有差异退出码 1（审计/发版前用）
+bash tools/sync-skill.sh --prune   # 同步，并清掉副本里的产物/遗留文件
+```
+
+它按目录自动发现目标（不写死 bot 名单，新增 bot 跑一次 `--bot <名字>` 就能建三处副本），只同步 `SKILL.md` / `README.md` / `specs/*.md` 三类定义——`.gitignore`、脚本自身、任何报告都不会进副本（副本里出现产物就是 v1.3.16 那类污染）。跑完它会把"完全退出 Orca 再进"的提醒再打一遍。
 
 ## 用法
 
