@@ -42,9 +42,10 @@ def requirement(path):
     # Revisions are read only from the registration table, never from prose or examples.
     header = re.search(r"^#{1,6}[ \t]+[^\n]*修订登记[^\n]*$", raw, re.M)
     section = re.split(r"^#{1,6}[ \t]+", raw[header.end():], maxsplit=1, flags=re.M)[0] if header else ""
-    rows = re.findall(r"^\|[ \t]*(rev[0-9]+)[ \t]*\|", section, re.M)
+    # 修订列兼容两种写法：规范示例的裸序号（| 1 |）与 run.json 口径的 revN（| rev0 |），统一归一到 revN。
+    rows = re.findall(r"^\|[ \t]*(?:rev)?([0-9]+)[ \t]*\|", section, re.M)
     check(not header or rows, "unreadable revision register")
-    return sha(normalized.encode("utf-8")), rows[-1] if rows else "rev0"
+    return sha(normalized.encode("utf-8")), ("rev" + rows[-1]) if rows else "rev0"
 
 
 def governed(args, run):

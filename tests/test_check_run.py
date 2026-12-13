@@ -99,6 +99,37 @@ class DispatchTests(unittest.TestCase):
         self.pin()
         with self.assertRaises(ValueError): g.verify(self.a)
 
+    def test_revision_register_accepts_bare_and_prefixed(self):
+        """修订列：规范示例写裸序号（| 1 |）、run.json 口径写 revN（| rev0 |），两者都须接受并归一到 revN。"""
+        for cell, expected in (("0", "rev0"), ("1", "rev1"), ("2", "rev2"), ("rev0", "rev0"), ("rev3", "rev3")):
+            with self.subTest(cell=cell):
+                body = ("# 本次需求（用户提供）\n"
+                        "\n## 修订登记（append-only）\n"
+                        "| rev | 时间 | 触发（用户原话摘一句） | 覆盖了什么 |\n"
+                        "|---|---|---|---|\n"
+                        "| %s | 2026-12-13 | 首提 | — |\n"
+                        "\n## 需求原话（raw_text，逐字不改，永不改写）\n\nrequest\n" % cell)
+                (self.run / "00-requirement.md").write_text(body, encoding="utf-8")
+                full, revision = g.requirement(self.run / "00-requirement.md")
+                self.assertEqual(revision, expected)
+                self.meta["requirement_digest"] = "sha256:" + full[:8]
+                self.meta["requirement_revision"] = expected
+                self.put(self.run / "run.json", self.meta)
+                self.a.requirement_sha256 = full
+                self.a.revision = expected
+                self.assertEqual(g.verify(self.a)["status"], "IDENTITY_VERIFIED")
+
+    def test_revision_register_without_rows_still_holds(self):
+        """表头在、分隔行在、却没有一条数据行：仍须判不可读，不许因为放宽正则而放行。"""
+        body = ("# 本次需求（用户提供）\n"
+                "\n## 修订登记（append-only）\n"
+                "| rev | 时间 | 触发（用户原话摘一句） | 覆盖了什么 |\n"
+                "|---|---|---|---|\n"
+                "\n## 需求原话（raw_text，逐字不改，永不改写）\n\nrequest\n")
+        (self.run / "00-requirement.md").write_text(body, encoding="utf-8")
+        with self.assertRaises(ValueError):
+            g.requirement(self.run / "00-requirement.md")
+
 
 if __name__ == "__main__":
     unittest.main()
