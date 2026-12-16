@@ -93,10 +93,34 @@ def verify(args):
     check(full_hash == args.requirement_sha256 and metadata["requirement_digest"] == "sha256:" + full_hash[:8], "requirement digest mismatch")
     check(revision == args.revision == metadata["requirement_revision"], "requirement revision mismatch")
     check(metadata.get("governance_mode", "standalone") == args.mode, "governance mode differs from dispatch")
-    if args.mode == "digital-twin" and args.phase == "implementation":
+    if args.mode == "digital-twin" and args.phase in ("implementation", "acceptance"):
         governed(args, run)
     return {"status": "IDENTITY_VERIFIED", "run_dir": str(run), "run_id": args.run_id,
             "revision": revision, "requirement_sha256": full_hash, "mode": args.mode, "phase": args.phase}
+
+
+def accept(args):
+    from check_scope import verify as verify_scope
+
+    check(args.scope_baseline and args.baseline_sha256 and args.dispatch_ref, "missing dispatch audit baseline/pin/reference")
+    ref = args.dispatch_ref.split("/")
+    expected = args.req_id if args.mode == "digital-twin" else "standalone"
+    check(len(ref) == 4 and all(ref) and ref[:2] == [args.run_id, expected], "audit belongs to another Run/REQ")
+    if args.mode == "digital-twin":
+        check(args.policy_config, "governed acceptance lacks policy config")
+        task_root = Path(read_json(Path(args.policy_config))["task_root"]).resolve()
+    else:
+        check(args.task_root and Path(args.task_root).is_absolute(), "standalone acceptance lacks protected task root")
+        task_root = Path(args.task_root).resolve()
+    result = verify_scope(Path(args.scope_baseline), args.baseline_sha256, args.dispatch_ref,
+                          run_dir=Path(args.run_dir).resolve(strict=True), task_root=task_root)
+    try:
+        result["identity"] = verify(args)
+    except (OSError, ValueError, TypeError, AttributeError, KeyError, RuntimeError) as exc:
+        result["identity_error"] = str(exc)
+        if result["status"] != "TAMPERED":
+            result["status"] = "HOLD"
+    return result
 
 
 if __name__ == "__main__":
@@ -104,12 +128,19 @@ if __name__ == "__main__":
     for field in ("workspace", "run-dir", "run-id", "revision", "requirement-sha256"):
         parser.add_argument("--" + field, required=True)
     parser.add_argument("--mode", choices=["standalone", "digital-twin"], required=True)
-    parser.add_argument("--phase", choices=["analysis", "implementation"], required=True)
+    parser.add_argument("--phase", choices=["analysis", "implementation", "acceptance"], required=True)
     parser.add_argument("--policy-config")
     parser.add_argument("--req-id")
     parser.add_argument("--binding-sha256")
+    parser.add_argument("--scope-baseline")
+    parser.add_argument("--baseline-sha256")
+    parser.add_argument("--dispatch-ref")
+    parser.add_argument("--task-root", help="protected formal task root from standalone dispatch")
     try:
-        print(json.dumps(verify(parser.parse_args()), ensure_ascii=True))
+        args = parser.parse_args()
+        result = accept(args) if args.phase == "acceptance" else verify(args)
+        print(json.dumps(result, ensure_ascii=True))
+        sys.exit(int(result["status"] in ("HOLD", "TAMPERED")))
     except (OSError, ValueError, TypeError, AttributeError, KeyError, RuntimeError) as exc:
         print(json.dumps({"status": "HOLD", "reason": str(exc)}, ensure_ascii=True))
         sys.exit(1)

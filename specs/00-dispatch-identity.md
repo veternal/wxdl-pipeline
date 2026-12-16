@@ -49,7 +49,7 @@ deny 只在「有询问可拒」时才存在。询问来不来，由**会话的�
 所以派工后**先读这一格，再决定怎么防**：
 
 - `available=yes`（会话是 `ask`/`default`）→ deny 生效，按下面规则表执行。
-- `available=no`（会话是 `full-access`/`bypassPermissions`）→ **deny 没有对象**，报告必须写 `available=no`，本工位只剩事后核对：开工前六样回滚点齐、开工/收工两次 `git status` 快照逐字比对、每处改动逐条对审批清单。**不许写"deny 已就位""权限已收紧""只读已验证"。**
+- `available=no`（会话是 `full-access`/`bypassPermissions`）→ **deny 没有对象**，报告必须写 `available=no`，本工位只剩事后核对：开工前六样回滚点齐、开工/收工两次 `git status` 快照逐字比对、每处改动逐条对审批清单，并由主控按 00-governance.md 校验文件字节和受保护正本。无需改 Ask 或由用户逐文件审批。**不许写"deny 已就位""权限已收紧""只读已验证"。**
 - 怎么读：`worker-read --dispatch <id> --source transcript` 取会话首行的 `permissionMode`，或直接查上面那条 record；取不到就写"未取到"，按 `available=no` 处理（从严）。
 - 谁能改档位：该会话在界面上的权限档位选择器（`Ask` / `Accept edits` / `Auto` / `Full access`），**不是** `worker-start` 的参数。`worker-start --help` 里 "user's own setting for new agent tabs" 讲的是 **terminal / structured 启动方式**，与档位无关（v1.3.12 更正，此前误写）。
 
@@ -149,7 +149,7 @@ identity_check: task=<taskId> dispatch=<dispatchId> worktree=<folder:...> spec_m
 
 ⇒ **结论：marker 验身份只能事后识别部分错派，不能证明"当前这个 dispatch 有没有写权限"。** 所以：
 
-1. 05 报告必须写「本次无写操作」的可核对证据：`git status --short`（含未跟踪，`git status --short --untracked-files=all`）在该仓为空 + `guard_actions: deny=<n> approve=0 available=<yes|no>`。
+1. 05 报告必须写「本次无写操作」的可核对证据：`git status --short`（含未跟踪，`git status --short --untracked-files=all`）的开工与收工差值、00-governance.md 的实际内容差异检测结果，以及 `guard_actions: deny=<n> approve=0 available=<yes|no>`。
 2. 06 报告必须写抓手 3 的三条断言原文 + `guard_actions` 计数；`available=no` 时还要写清"没有询问可拒，本工位只有事后核对可用"，并附开工/收工两次 `git status` 快照的逐字比对结果。
 3. 谁都不许用"我被要求只读"这句话当证据。
 

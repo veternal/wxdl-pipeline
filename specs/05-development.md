@@ -18,7 +18,7 @@
 3. **不碰生产环境**：不连 prod 库、不操作 prod 服务、不翻任何线上开关。dev / test / stage 也只读，查询可以、写入不行。
 4. **架构已定案的部分不重开论证**：ADR 编号、量化目标、例外项、发布顺序铁律，全部照抄架构文档与产品报告的原文表述；有异议写成"待用户裁决"，不要自己改方案。
 5. **开工先自证"我是只读工位"**（v1.3.8，`specs/00-dispatch-identity.md` §四）：确认手上这份 spec 的第一条红线是"只读，不写生产代码"，且派工身份核对过——`dispatch-show` / `worker-show` 返回的 `taskId` / `dispatchId` / `worktree` / spec md5 与工位表本工位一致。四元组任一不符 → 停手回报。交付物结尾是 `PLAN_READY`；**若你发现自己该写 `IMPL_DONE`，说明拿的是 06 spec，立即停手、一个字都别改**。
-6. **"我只读"这句话不算证据，要交可核对痕迹**（v1.3.8，评审 E-01）：报告必须附两样——① **开工 / 收工两次快照的差值**：开工时在白名单三仓各跑一次 `git status --short --untracked-files=all`，收工再跑一次，**两次输出必须逐字一致**（不一致=你写了东西，立即回退并回报；注意"整仓为空"不是要求——用户本机常有既存脏工作区，比对的是**差值**不是空文件）；② `guard_actions: deny=<n> approve=<n> available=<yes|no>` —— 本工位触发任何写类权限询问都必须 `deny` 并记录，`approve` 必须为 0；`available=no` 表示本会话以 `full-access`/`bypassPermissions` 运行、根本没有询问可拒（见 `00-dispatch-identity.md` 抓手 1 前置条件），此时只读证据全靠第 ① 条的两次快照，不许写"deny 已就位"。缺这两样按"未证明只读"计，计划不予放行。
+6. 工位报告附开工和收工的三仓 `git status --short --untracked-files=all`，如实登记 `guard_actions: deny=<n> approve=0 available=<yes|no>`。主控另按 `00-governance.md` 对照内容基线。即使前后 status 字面相同，既有 WIP 的字节仍可能变化。发现未授权变化或缺证则拒收计划、留存现场。
 
 一句话记住：**你出的是施工图纸，不是房子本身。**
 
